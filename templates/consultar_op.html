@@ -3,18 +3,91 @@
 {% block conteudo %}
 <div class="operational-page consultar-op-page">
 
-<form method="get" class="card op-seletor">
-    <label for="consulta-op">Selecionar ordem</label>
-    <select id="consulta-op" name="op_id" required>
-        <option value="">Selecione</option>
-        {% for item in ordens %}
-        <option value="{{ item.id }}" {% if op and item.id == op.id %}selected{% endif %}>
-            OP {{ item.id }} · {{ item.fornecedor }} · {{ item.data }} · {{ item.status }}
-        </option>
-        {% endfor %}
-    </select>
-    <button type="submit">Consultar OP</button>
-</form>
+{% if op %}
+<a class="op-voltar-resultados" href="{{ url_for('consultar_op', **filtros_url) }}">Voltar aos resultados</a>
+{% else %}
+<section class="card op-busca" aria-labelledby="op-busca-titulo">
+    <h2 id="op-busca-titulo">Localizar ordem de produção</h2>
+    <form method="get" action="{{ url_for('consultar_op') }}">
+        <div class="op-filtros">
+            <div>
+                <label for="op-data-inicio">Data inicial</label>
+                <input type="date" id="op-data-inicio" name="data_inicio" value="{{ filtros.get('data_inicio', '') }}">
+            </div>
+            <div>
+                <label for="op-data-fim">Data final</label>
+                <input type="date" id="op-data-fim" name="data_fim" value="{{ filtros.get('data_fim', '') }}">
+            </div>
+            <div>
+                <label for="op-fornecedor">Fornecedor</label>
+                <select id="op-fornecedor" name="fornecedor">
+                    <option value="">Todos</option>
+                    {% for item in fornecedores_consulta %}
+                    <option value="{{ item.valor }}" {% if filtros.get('fornecedor') == item.valor %}selected{% endif %}>{{ item.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="op-status">Status</label>
+                <select id="op-status" name="status">
+                    <option value="">Todos</option>
+                    {% for status in status_consulta %}
+                    <option {% if filtros.get('status') == status %}selected{% endif %}>{{ status }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="op-numero">Nº OP</label>
+                <input type="text" id="op-numero" name="numero_op" value="{{ filtros.get('numero_op', '') }}" placeholder="Ex.: 142 ou OP 142">
+            </div>
+        </div>
+        <div class="op-busca-acoes">
+            <button type="submit">Filtrar</button>
+            <a href="{{ url_for('consultar_op') }}" class="op-limpar-filtros">Limpar filtros</a>
+        </div>
+    </form>
+</section>
+
+<section class="card op-resultados" aria-labelledby="op-resultados-titulo">
+    <header class="op-resultados-topo">
+        <h2 id="op-resultados-titulo">Resultados</h2>
+        {% if not erro_filtros %}
+        <p>{{ total_consulta }} {{ 'resultado encontrado' if total_consulta == 1 else 'resultados encontrados' }}</p>
+        {% endif %}
+    </header>
+    {% if erro_op %}<p role="alert">{{ erro_op }}</p>{% endif %}
+    {% if erro_filtros %}
+    <p role="alert">{{ erro_filtros }}</p>
+    {% elif ordens %}
+    <table class="op-resultados-tabela" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">OP</th><th scope="col" role="columnheader">Data</th><th scope="col" role="columnheader">Produto</th><th scope="col" role="columnheader">Fornecedor</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Ação</th></tr></thead>
+        <tbody role="rowgroup">
+            {% for item in ordens %}
+            <tr role="row">
+                <th scope="row" role="rowheader">#{{ item.id }}</th>
+                <td role="cell"><span class="op-celula-rotulo" aria-hidden="true">Data</span>{{ item.data or '—' }}</td>
+                <td role="cell"><span class="op-celula-rotulo" aria-hidden="true">Produto</span>{{ item.sku or '—' }}</td>
+                <td role="cell"><span class="op-celula-rotulo" aria-hidden="true">Fornecedor</span>{{ item.fornecedor or '—' }}</td>
+                <td role="cell"><span class="op-celula-rotulo" aria-hidden="true">Status</span>{{ item.status or '—' }}</td>
+                <td role="cell"><a href="{{ url_for('consultar_op', op_id=item.id, **filtros_url) }}" aria-label="Consultar OP {{ item.id }}">Consultar</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if paginas_consulta > 1 %}
+    <nav class="op-paginacao" aria-label="Paginação dos resultados">
+        {% if pagina_consulta > 1 %}<a rel="prev" href="{{ url_for('consultar_op', pagina=pagina_consulta - 1, **filtros) }}">Anterior</a>{% endif %}
+        <span>Página {{ pagina_consulta }} de {{ paginas_consulta }}</span>
+        {% if pagina_consulta < paginas_consulta %}<a rel="next" href="{{ url_for('consultar_op', pagina=pagina_consulta + 1, **filtros) }}">Próxima</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% elif filtros.get('numero_op') %}
+    <p>Nenhuma OP encontrada com esse número.</p>
+    {% else %}
+    <p>Nenhuma OP encontrada para os filtros informados.</p>
+    {% endif %}
+</section>
+{% endif %}
 
 {% if op %}
 {% set perfil = session.get('perfil') %}

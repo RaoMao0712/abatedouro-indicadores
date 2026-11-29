@@ -1,7 +1,8 @@
 """Rotas operacionais do m?dulo de Produ??o."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+import re
 import uuid
 import secrets
 from zoneinfo import ZoneInfo
@@ -87,7 +88,7 @@ from .operacoes_op import (
 )
 from .protecao_sku_op import auditar_tentativa_bloqueada, validar_alteracao_sku
 from .skus_legados import validar_sku_operacional
-from .repositories import consultar_relatorio_ordens
+from .repositories import STATUS_CONSULTA_OP, consultar_ordens_filtradas, consultar_relatorio_ordens
 
 _INTEGRACOES = {}
 
@@ -97,6 +98,40 @@ def _integracao(nome):
         return _INTEGRACOES[nome]
     except KeyError as exc:
         raise RuntimeError(f"Integra??o de produ??o n?o configurada: {nome}") from exc
+
+
+def _numero_consulta_op(valor):
+    correspondencia = re.fullmatch(r"(?:OP\s*)?0*([0-9]{1,10})", valor.strip(), re.IGNORECASE)
+    numero = int(correspondencia[1]) if correspondencia else 0
+    return numero if 0 < numero <= 2_147_483_647 else None
+
+
+def _filtros_consulta_op(args):
+    filtros = {
+        chave: args[chave].strip()
+        for chave in ("data_inicio", "data_fim", "fornecedor", "status", "numero_op")
+        if args.get(chave, "").strip()
+    }
+    if "numero_op" in filtros:
+        numero = _numero_consulta_op(filtros["numero_op"])
+        return filtros, numero, None if numero else "Informe um número de OP válido, como 142 ou OP 142."
+
+    for campo in ("data_inicio", "data_fim"):
+        if campo in filtros:
+            try:
+                filtros[campo] = date.fromisoformat(filtros[campo]).isoformat()
+            except ValueError:
+                return filtros, None, "Informe datas válidas para o período."
+    if filtros.get("data_inicio", "") > filtros.get("data_fim", "9999-12-31"):
+        return filtros, None, "A data inicial deve ser igual ou anterior à data final."
+    if filtros.get("status"):
+        informado = filtros["status"].casefold()
+        status = next((rotulo for rotulo, estados in STATUS_CONSULTA_OP.items()
+                       if any(estado.casefold() == informado for estado in estados)), None)
+        if status is None:
+            return filtros, None, "Selecione um status disponível."
+        filtros["status"] = status
+    return filtros, None, None
 
 
 def register_producao_routes(app, integracoes=None):
@@ -1397,8 +1432,11 @@ def register_producao_routes(app, integracoes=None):
     @app.route("/consultar-op")
     @perfil_permitido("pcp", "qualidade", "producao", "gerencia", "manutencao")
     def consultar_op():
-        op_id = request.args.get("op_id")
-        ordens = buscar_ordens()
+        op_id_informado = request.args.get("op_id")
+        op_id = _numero_consulta_op(op_id_informado or "")
+        filtros, numero, erro_filtros = _filtros_consulta_op(request.args)
+        pagina = _numero_consulta_op(request.args.get("pagina", "")) or 1
+        erro_op = "Informe um número de OP válido." if op_id_informado and not op_id else None
 
         op = None
         producoes = []
@@ -1430,22 +1468,22 @@ def register_producao_routes(app, integracoes=None):
             cursor.execute(q("SELECT * FROM ordens_producao WHERE id = ?"), (op_id,))
             op = cursor.fetchone()
 
-            cursor.execute(q("SELECT * FROM apontamentos_producao WHERE op_id = ? AND COALESCE(vigente,1)=1 ORDER BY id ASC"), (op_id,))
-            producoes = cursor.fetchall()
-
-            cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_mao_obra')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
-            mao_obra = cursor.fetchall()
-
-            cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_paradas')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
-            paradas = cursor.fetchall()
-
-            cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_descartes')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
-            descartes = cursor.fetchall()
-
-            cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_tempos_setor')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
-            tempos_setor = cursor.fetchall()
-
             if op:
+                cursor.execute(q("SELECT * FROM apontamentos_producao WHERE op_id = ? AND COALESCE(vigente,1)=1 ORDER BY id ASC"), (op_id,))
+                producoes = cursor.fetchall()
+
+                cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_mao_obra')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
+                mao_obra = cursor.fetchall()
+
+                cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_paradas')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
+                paradas = cursor.fetchall()
+
+                cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_descartes')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
+                descartes = cursor.fetchall()
+
+                cursor.execute(q(f"SELECT * FROM {fonte_ativa_cursor(cursor, 'apontamentos_tempos_setor')} vigente WHERE op_id = ? ORDER BY id ASC"), (op_id,))
+                tempos_setor = cursor.fetchall()
+
                 if tabela_de_ciclo_existe(cursor, "op_ciclos"):
                     cursor.execute(q("""SELECT numero_ciclo,status,corrente,invalidado_em,motivo_invalidacao
                         FROM op_ciclos WHERE op_id=? ORDER BY numero_ciclo DESC"""), (op["id"],))
@@ -1494,13 +1532,30 @@ def register_producao_routes(app, integracoes=None):
                     "reversao_estorno": f"REVERTER-ESTORNO-OP-{op_id}-{uuid.uuid4()}",
                 }
             else:
-                velocidades_ativas_performance = []
+                erro_op = f"OP {op_id} não encontrada."
 
             conn.close()
+
+        if not op:
+            ordens, fornecedores_consulta, total, pagina, paginas, erro_filtros = consultar_ordens_filtradas(
+                filtros, numero, pagina, erro=erro_filtros,
+            )
+        else:
+            ordens, fornecedores_consulta, total, paginas = [], [], 0, 1
+        filtros_url = {**filtros, **({"pagina": pagina} if pagina > 1 else {})}
 
         return render_template(
             "consultar_op.html",
             ordens=ordens,
+            filtros=filtros,
+            filtros_url=filtros_url,
+            fornecedores_consulta=fornecedores_consulta,
+            status_consulta=STATUS_CONSULTA_OP,
+            total_consulta=total,
+            pagina_consulta=pagina,
+            paginas_consulta=paginas,
+            erro_filtros=erro_filtros,
+            erro_op=erro_op,
             op=op,
             producoes=producoes,
             mao_obra=mao_obra,
