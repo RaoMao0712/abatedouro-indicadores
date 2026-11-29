@@ -1,0 +1,105 @@
+.es-page {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    width: min(100%, 1540px);
+    margin-inline: auto;
+}
+
+.es-page :is(section, details, form) { min-width: 0; }
+.es-page :is(h1, h2, h3, p, dl) { margin: 0; }
+.es-page :is(h2, h3) { font-size: 1.05rem; }
+.es-page .card { margin: 0; min-width: 0; }
+.es-page [id] { scroll-margin-top: 80px; }
+
+.es-header, .es-summary, .es-confirm-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+}
+
+.es-header { justify-content: space-between; }
+.es-header h1 { font-size: 1.5rem; }
+.es-header nav, .es-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.es-summary { padding: 12px 16px; }
+.es-selector { flex: 0 1 260px; }
+.es-selector label, .es-meta dt {
+    display: block;
+    font-size: .78rem;
+    font-weight: 600;
+    color: #475569;
+}
+.es-selector select { width: 100%; }
+.es-meta { display: flex; flex-wrap: wrap; flex: 1 1 500px; gap: 8px 20px; }
+.es-meta dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.es-readiness, .es-boxes { padding: 14px 16px; }
+.es-readiness, .es-operation, .es-history, .es-confirm, .es-boxes { display: grid; gap: 8px; }
+.es-indicators { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.es-indicator {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    padding: 9px 11px;
+    border: 1px solid #dbe4ee;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #15243a;
+}
+.es-indicator-label { font-weight: 600; }
+.es-indicator strong { font-size: 1.15rem; }
+.es-indicator small { color: #475569; }
+.es-badge {
+    justify-self: start;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #dcfce7;
+    color: #14532d;
+    font-size: .71rem;
+    font-weight: 700;
+}
+[data-estado="BLOQUEIO"] .es-badge { background: #fee2e2; color: #991b1b; }
+[data-estado="ATENÇÃO"] .es-badge { background: #fef3c7; color: #78350f; }
+
+.es-pending { padding: 8px 11px; background: #f1f5f9; color: #15243a; border-radius: 8px; }
+.es-pending ul { margin: 3px 0 0; padding-inline-start: 19px; }
+.es-pending p { margin-top: 3px; }
+.es-disclosure > summary { cursor: pointer; font-weight: 600; }
+.es-disclosure[open] > summary { margin-bottom: 8px; }
+.es-confirm-action { justify-content: space-between; }
+body.fd-authenticated .es-confirm-action label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: .9rem !important;
+    font-weight: 600 !important;
+    letter-spacing: normal;
+    text-transform: none;
+}
+body.fd-authenticated .es-confirm-action button,
+body.fd-authenticated .es-readiness > button { width: auto; margin: 0; padding-inline: 20px; }
+body.fd-authenticated .es-readiness > button:disabled {
+    background: #e2e8f0 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed;
+}
+.es-page input[type="checkbox"] { width: auto; flex-shrink: 0; }
+.es-readiness > button { justify-self: end; }
+.es-pallet-note { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.es-pallet-note input { flex: 1 1 220px; }
+
+.es-page .tabela-responsiva { max-width: 100%; overflow-x: auto; }
+.es-page .tabela-responsiva table { margin-bottom: 0; }
+.es-operation, .es-history { margin-top: 8px; }
+
+@media (max-width: 1100px) {
+    .es-indicators { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .es-indicators { grid-template-columns: minmax(0, 1fr); }
+    .es-summary, .es-readiness, .es-boxes { padding: 12px; }
+    body.fd-authenticated .es-confirm-action button { width: 100%; }
+}

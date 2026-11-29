@@ -485,7 +485,7 @@ def test_snapshot_persiste_tara_saldo_e_pdf_analitico_multipagina(conferencia_ba
 def test_template_expoe_selecao_resumo_filtros_e_portao_de_encerramento():
     template = open("templates/embalagem_secundaria.html", encoding="utf-8").read()
     rotas = open("modules/expedicao/routes.py", encoding="utf-8").read()
-    assert "Conferência de Caixas da OP" in template
+    assert "Caixas desta OP" in template
     assert 'name="caixa_ids[]"' in template and "data-resumo-selecao" in template
     assert "Somente possíveis duplicidades" in template and "Conferi os lançamentos" in template
     assert "caixas/estornar-lote" in rotas and "exigir_conferencia=True" in rotas

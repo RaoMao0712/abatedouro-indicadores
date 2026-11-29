@@ -12,7 +12,7 @@ from config import EMPRESA_EMITENTE, ESTABELECIMENTO_DOCUMENTO, IDENTIFICACAO_TE
 from database import conectar, q
 from modules.auth.decorators import perfil_permitido
 from modules.producao.services import buscar_op_por_id
-from modules.producao.skus_legados import validar_sku_operacional
+from modules.producao.skus_legados import SKU_GALINHA_INTEIRA, validar_sku_operacional
 from modules.producao.operacoes_op import (
     estornar_op_integral,
     preflight_operacao_op,
@@ -54,7 +54,9 @@ from .estornos_embalagem import (
     funcionalidade_estorno_habilitada,
 )
 from .conferencia_embalagem import confirmar_conferencia_op, obter_conferencia_op
-from .encerramento_op import listar_ops_aguardando_encerramento, preflight_encerramento_op
+from .encerramento_op import (
+    contexto_aprovacao_encerramento, listar_ops_aguardando_encerramento, preflight_encerramento_op,
+)
 from .elegibilidade import avaliar_elegibilidade_expedicao
 from .relatorio_conferencia_embalagem import gerar_relatorio_conferencia_embalagem_pdf
 from .estoque_service import (
@@ -925,6 +927,7 @@ def register_expedicao_routes(app, integracoes=None):
     @app.route("/embalagem-secundaria/<int:op_id>/conferencia/confirmar", methods=["POST"])
     @perfil_permitido("pcp", "producao", "gerencia")
     def confirmar_conferencia_embalagem_secundaria(op_id):
+        painel = request.form.get("painel_encerramento") == "1"
         try:
             if not _csrf_estorno_valido():
                 raise PermissionError("Sessão de confirmação expirada. Atualize a página e tente novamente.")
@@ -939,8 +942,12 @@ def register_expedicao_routes(app, integracoes=None):
                 usuario=session.get("nome") or "Usuario",
                 idempotency_key=f"{request.form.get('idempotency_key')}-EXCECAO-PALLET",
             )
+            nao_conformes = None
+            if painel and session.get("perfil") in {"admin", "pcp", "producao"}:
+                nao_conformes = _itens_nc_caixas(request.form)
             resultado = finalizar_embalagem_secundaria_op(
                 op_id, conferencia_hash=conferencia["hash"], exigir_conferencia=True,
+                nao_conformes=nao_conformes,
                 usuario=session.get("nome") or "Usuário", perfil=session.get("perfil") or "",
                 idempotency_key=request.form.get("idempotency_key"),
                 versao_esperada=request.form.get("versao_operacional"),
@@ -953,6 +960,12 @@ def register_expedicao_routes(app, integracoes=None):
                 f"Peso líquido: {resultado['peso_liquido_total']:.3f} kg."
             )
         except (ValueError, PermissionError) as erro:
+            if painel:
+                session["erro_encerramento_secundaria"] = [op_id, str(erro)]
+                return redirect(url_for(
+                    "embalagem_secundaria", op_id=op_id, _anchor="pendencias-encerramento",
+                    retorno_consulta=request.form.get("retorno_consulta"),
+                ))
             if request.form.get("retorno_consulta") == "1":
                 flash(str(erro))
                 return redirect(url_for("consultar_op", op_id=op_id))
@@ -1095,7 +1108,6 @@ def register_expedicao_routes(app, integracoes=None):
         saldos_pi = buscar_ops_com_saldo_pi()
         ops_aguardando_encerramento = listar_ops_aguardando_encerramento()
         caixas_pa = buscar_caixas_pa()
-        resumo = calcular_resumo_estoques_pi_pa(saldos_pi, caixas_pa)
         op_id_selecionada = request.args.get("op_id", "")
         op_selecionada = None
         caixas_op = []
@@ -1171,15 +1183,36 @@ def register_expedicao_routes(app, integracoes=None):
         chaves_estorno = {int(caixa["id"]): str(uuid.uuid4()) for caixa in caixas_op}
         jobs_etiqueta = listar_jobs_caixas([caixa["id"] for caixa in caixas_op])
 
+        tentativa_divergente = csrf_aprovacao = None
+        if op_selecionada and fechamento_op and fechamento_op["status"] == "Aberta":
+            conn = conectar()
+            try:
+                tentativa_divergente, _ = contexto_aprovacao_encerramento(
+                    conn.cursor(), op_selecionada["op_id"], aberta=True,
+                )
+            finally:
+                conn.close()
+            if tentativa_divergente and session.get("perfil") == "admin":
+                csrf_aprovacao = session.setdefault("csrf_aprovacao_encerramento", secrets.token_urlsafe(32))
+
+        erro_encerramento = session.get("erro_encerramento_secundaria")
+        if erro_encerramento and op_selecionada and erro_encerramento[0] == op_selecionada["op_id"]:
+            session.pop("erro_encerramento_secundaria")
+            erro_encerramento = erro_encerramento[1]
+        else:
+            erro_encerramento = None
+
         return render_template(
             "embalagem_secundaria.html",
+            tentativa_divergente=tentativa_divergente,
+            csrf_aprovacao=csrf_aprovacao,
+            erro_encerramento=erro_encerramento,
+            sku_galinha_inteira=SKU_GALINHA_INTEIRA,
             saldos_pi=saldos_pi,
             ops_aguardando_encerramento=ops_aguardando_encerramento,
             caixas_pa=caixas_pa,
-            resumo=resumo,
             hoje=datetime.now().strftime("%Y-%m-%d"),
             bandejas_por_caixa=BANDEJAS_POR_CAIXA,
-            op_id_selecionada=str(op_id_selecionada),
             op_selecionada=op_selecionada,
             caixas_op=caixas_op,
             caixas_fechamento=conferencia_op["caixas"] if conferencia_op else [],
@@ -1190,7 +1223,6 @@ def register_expedicao_routes(app, integracoes=None):
             pode_estornar_caixa=session.get("perfil") in {"admin", "pcp", "gerencia"},
             csrf_estorno=csrf_estorno,
             chaves_estorno=chaves_estorno,
-            chave_estorno_op=str(uuid.uuid4()),
             chave_estorno_lote=str(uuid.uuid4()),
             chave_inclusao_individual=str(uuid.uuid4()),
             chave_inclusao_lote=str(uuid.uuid4()),

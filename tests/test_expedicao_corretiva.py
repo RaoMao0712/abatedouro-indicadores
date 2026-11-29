@@ -251,10 +251,13 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
 
     def test_aprovacao_excepcional_post_exige_admin_csrf_e_confirmacao(self):
         op_id, _, referencia = self.tentativa_divergente("CX-APROVACAO-HTTP")
-        app = Flask(__name__)
+        app = Flask(__name__, template_folder=str(ROOT / "templates"))
+        app.jinja_env.filters["br_numero"] = lambda valor, casas=2: f"{float(valor or 0):.{int(casas)}f}"
+        app.url_build_error_handlers.append(lambda error, endpoint, values: "#")
         app.secret_key = "teste"
         app.add_url_rule("/login", "login", lambda: "")
         register_producao_routes(app)
+        register_expedicao_routes(app)
         cliente = app.test_client()
         url = f"/op/{op_id}/aprovar-encerramento-divergente"
         dados = {
@@ -264,9 +267,18 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
         self.assertEqual(cliente.post(url, data=dados).location, "/login")
         with cliente.session_transaction() as sessao:
             sessao.update(usuario_id=1, perfil="producao", csrf_aprovacao_encerramento="token-teste")
+        secundaria = f"/embalagem-secundaria?op_id={op_id}"
+        operador = cliente.get(secundaria)
+        self.assertEqual(operador.status_code, 200)
+        self.assertIn("Divergência registrada", operador.get_data(as_text=True))
+        self.assertNotIn("Aprovar mesmo assim", operador.get_data(as_text=True))
         self.assertEqual(cliente.post(url, data=dados).status_code, 403)
         with cliente.session_transaction() as sessao:
             sessao.update(perfil="admin", nome="Admin HTTP")
+        admin = cliente.get(secundaria)
+        self.assertEqual(admin.status_code, 200)
+        self.assertIn("Aprovar mesmo assim", admin.get_data(as_text=True))
+        self.assertIn(f'action="{url}"', admin.get_data(as_text=True))
         self.assertEqual(cliente.post(url, data={**dados, "csrf_token": "inválido"}).status_code, 403)
         self.assertEqual(cliente.post(url, data={**dados, "confirmacao": ""}).status_code, 400)
         self.assertEqual(cliente.post(url, data={**dados, "justificativa": "  "}).status_code, 302)
@@ -948,7 +960,7 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
             sessao.update({"usuario_id": 1, "nome": "pcp", "perfil": "pcp"})
         resposta = cliente.get(f"/embalagem-secundaria?op_id={op_id}")
         self.assertEqual(resposta.status_code, 200)
-        self.assertIn("Conferência de Caixas da OP", resposta.get_data(as_text=True))
+        self.assertIn("Caixas desta OP", resposta.get_data(as_text=True))
 
     def test_14_retry_com_saldo_zerado_e_caixas_reais_de_mesmo_peso(self):
         op_retry = self.criar_op("Galinha Cortada", 12)
@@ -1523,7 +1535,7 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
         self.assertFalse(balanco["permitido"])
         self.assertIn("Balanço de aves divergente", " ".join(balanco["bloqueios"]))
 
-    def test_42_op96_sem_pi_aparece_somente_na_fila_de_encerramento(self):
+    def test_42_op96_sem_pi_aparece_na_fila_e_no_seletor(self):
         op_id = self.criar_op("Galinha Cortada", 2000)
         executar("""INSERT INTO embalagem_primaria_apontamentos(
             op_id,data_apontamento,sku,quantidade_bandejas)
@@ -1569,9 +1581,9 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
         resposta = cliente.get("/embalagem-secundaria")
         self.assertEqual(resposta.status_code, 200)
         html = resposta.get_data(as_text=True)
-        seletor = html.split('<select name="op_id"', 1)[1].split("</select>", 1)[0]
-        self.assertNotIn(f'value="{op_id}"', seletor)
-        self.assertIn("OPs aguardando conferência e encerramento", html)
+        seletor = html.split('<select id="es-op"', 1)[1].split("</select>", 1)[0]
+        self.assertIn(f'value="{op_id}"', seletor)
+        self.assertIn("OPs aguardando encerramento", html)
         self.assertIn(f"#{op_id}", html)
         self.assertIn("Conferência válida — pronta para encerrar", html)
         self.assertIn(f"/embalagem-secundaria?op_id={op_id}&amp;conferencia=1", html)
@@ -1588,6 +1600,54 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
         self.assertEqual(dict(consultar_um("SELECT status FROM ordens_producao WHERE id=?", (op_id,))), antes["op"])
         self.assertEqual(consultar_um("SELECT COUNT(*) total FROM estoque_produto_intermediario WHERE op_id=?", (op_id,))["total"], antes["pi"])
         self.assertEqual(consultar_um("SELECT COUNT(*) total FROM pa_caixa_composicao WHERE op_id=?", (op_id,))["total"], antes["pa"])
+
+    def test_painel_secundario_confirma_e_encerra_com_um_envio(self):
+        from modules.qualidade.produtos_nao_conformes import MOTIVOS, listar_locais_segregacao
+
+        op_id, caixa_id = self.preparar_cortada_integra("CX-PAINEL-ENCERRAMENTO")
+        cliente = self.app.test_client()
+        with cliente.session_transaction() as sessao:
+            sessao.update(usuario_id=1, nome="PCP", perfil="pcp")
+
+        pagina = cliente.get(f"/embalagem-secundaria?op_id={op_id}")
+        self.assertEqual(pagina.status_code, 200)
+        html = pagina.get_data(as_text=True)
+        self.assertIn(f'value="{op_id}" selected', html)
+        self.assertEqual(html.count('data-botao-encerramento>Encerrar OP'), 1)
+        self.assertNotIn("Estorno integral da OP", html)
+        self.assertNotIn("Aprovar mesmo assim", html)
+        self.assertIn("Gerenciar não conformidades", html)
+        local = listar_locais_segregacao()[0]["id"]
+
+        with cliente.session_transaction() as sessao:
+            csrf = sessao["estorno_embalagem_csrf"]
+        resposta = cliente.post(f"/embalagem-secundaria/{op_id}/conferencia/confirmar", data={
+            "confirmacao": "1",
+            "painel_encerramento": "1",
+            "csrf_token": csrf,
+            "conferencia_hash": obter_conferencia_op(op_id)["hash"],
+            "versao_operacional": str(preflight_encerramento_op(op_id)["versao_operacional"]),
+            "idempotency_key": f"PAINEL-{op_id}",
+            "pallet_justificativa": "Fixture sem pallet",
+            "nc_caixa_id": str(caixa_id),
+            f"nc_{caixa_id}_lote": "CX-PAINEL-ENCERRAMENTO",
+            f"nc_{caixa_id}_apresentacao": "Caixa de Galinha Cortada",
+            f"nc_{caixa_id}_quantidade": "12",
+            f"nc_{caixa_id}_unidade": "BANDEJA",
+            f"nc_{caixa_id}_peso": "10",
+            f"nc_{caixa_id}_motivo": next(motivo for motivo in MOTIVOS if motivo != "Outro"),
+            f"nc_{caixa_id}_local": str(local),
+        })
+        self.assertEqual(resposta.status_code, 302)
+        self.assertEqual(consultar_um("SELECT status FROM ordens_producao WHERE id=?", (op_id,))["status"], "Encerrada")
+        self.assertEqual(consultar_um("SELECT estoque_operacional FROM pa_caixas WHERE id=?", (caixa_id,))["estoque_operacional"], 1)
+        self.assertEqual(
+            consultar_um("SELECT status FROM pa_nao_conformes WHERE caixa_id=?", (caixa_id,))["status"],
+            "BLOQUEADO",
+        )
+        encerrada = cliente.get(resposta.location).get_data(as_text=True)
+        self.assertIn("OP encerrada.", encerrada)
+        self.assertNotIn('data-botao-encerramento>Encerrar OP', encerrada)
 
     def test_43_filas_separam_formacao_bloqueios_e_status_finais(self):
         op_com_pi = self.criar_op("Galinha Cortada", 12)
@@ -1617,9 +1677,9 @@ class ExpedicaoCorretivaTest(unittest.TestCase):
         with cliente.session_transaction() as sessao:
             sessao.update({"usuario_id": 1, "nome": "PCP", "perfil": "pcp"})
         html = cliente.get("/embalagem-secundaria").get_data(as_text=True)
-        seletor = html.split('<select name="op_id"', 1)[1].split("</select>", 1)[0]
+        seletor = html.split('<select id="es-op"', 1)[1].split("</select>", 1)[0]
         self.assertIn(f'value="{op_com_pi}"', seletor)
-        self.assertNotIn(f'value="{op_bloqueada}"', seletor)
+        self.assertIn(f'value="{op_bloqueada}"', seletor)
 
 
 if __name__ == "__main__":
