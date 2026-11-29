@@ -50,13 +50,13 @@
 {% endmacro %}
 
 {% if op_selecionada %}
-<nav class="es-nav" aria-label="Seções da embalagem secundária">
-    <a href="#conferencia-encerramento">Encerramento</a>
-    <a href="#operacao-embalagem">Operação</a>
-    <a href="#historico-embalagem">Histórico</a>
+<nav class="es-tabs" aria-label="Seções da embalagem secundária">
+    <a class="es-tab" href="#encerramento" aria-current="location">Encerramento</a>
+    <a class="es-tab" href="#operacao">Operação</a>
+    <a class="es-tab" href="#historico">Histórico</a>
 </nav>
-<section class="card es-readiness" id="conferencia-encerramento" aria-labelledby="es-readiness-title">
-    <h2 id="es-readiness-title">Prontidão para encerramento</h2>
+<section class="card es-readiness" id="conferencia-encerramento" aria-labelledby="encerramento">
+    <h2 id="encerramento" tabindex="-1">Prontidão para encerramento</h2>
     {% if fechamento_op %}
     {% set dados = fechamento_op.fechamento %}
     {% set divergencias = fechamento_op.divergencias|default([]) %}
@@ -67,18 +67,17 @@
     {% set sem_peso = fechamento_op.peso_liquido_total <= 0 %}
     {% set peso_opcional = op_selecionada.sku == sku_galinha_inteira %}
     <div class="es-indicators">
-        {{ indicador('Balanço de aves', (saldo_aves|br_numero(0) ~ ' aves') if dados else '—', 'ATENÇÃO' if not dados else ('OK' if aves_ok else 'BLOQUEIO'), 'Diferença entre entradas e destinos') }}
+        {{ indicador('Balanço de aves', ('Diferença: ' ~ saldo_aves|br_numero(0) ~ ' aves') if dados else '—', 'ATENÇÃO' if not dados else ('OK' if aves_ok else 'BLOQUEIO'), 'Diferença entre entradas e destinos') }}
         {{ indicador('Saldo PI', (fechamento_op.saldo_pi|br_numero(0) ~ ' bandejas') if dados else '—', 'ATENÇÃO' if not dados else ('OK' if pi_ok else 'BLOQUEIO'), 'Saldo e consumo de bandejas') }}
         {{ indicador('Caixas / PA', fechamento_op.caixas if dados else '—', 'ATENÇÃO' if not dados else ('OK' if fechamento_op.caixas else 'BLOQUEIO'), 'Caixas ou posições ativas') }}
         {{ indicador('Peso oficial', (fechamento_op.peso_liquido_total|br_numero(2) ~ ' kg') if dados else '—', 'ATENÇÃO' if not dados or (sem_peso and peso_opcional) else ('BLOQUEIO' if sem_peso else 'OK'), 'Peso opcional para este produto' if sem_peso and peso_opcional else 'Peso líquido das caixas') }}
     </div>
+    {% if fechamento_op.bloqueios or erro_encerramento or tentativa_divergente or (not conferencia_op and fechamento_op.pronta_para_encerramento) %}
     <div class="es-pending" id="pendencias-encerramento" aria-live="polite">
         <h3>Pendências para encerramento</h3>
         {% if erro_encerramento and erro_encerramento not in fechamento_op.bloqueios %}<p role="alert">{{ erro_encerramento }}</p>{% endif %}
         {% if fechamento_op.bloqueios %}
         <ul>{% for pendencia in fechamento_op.bloqueios %}<li>{{ pendencia }}</li>{% endfor %}</ul>
-        {% elif fechamento_op.pronta_para_encerramento %}
-        <p>Nenhuma pendência operacional impeditiva.</p>
         {% endif %}
         {% if not conferencia_op and fechamento_op.pronta_para_encerramento %}
         <p>A conferência está indisponível. Atualize a página antes de tentar encerrar.</p>
@@ -103,9 +102,20 @@
         {% endif %}
         {% endif %}
     </div>
+    {% endif %}
     {% set pode_tentar = fechamento_op.pronta_para_encerramento or (divergencias and fechamento_op.status == 'Aberta' and fechamento_op.bloqueios|sort == divergencias|map(attribute='descricao')|unique|sort) %}
+    {% set pendencias = fechamento_op.bloqueios|length %}
+    {% set resumo_acao %}
+        {% if fechamento_op.status == 'Encerrada' %}OP encerrada.
+        {% elif pendencias == 1 %}1 pendência impede o encerramento.
+        {% elif pendencias > 1 %}{{ pendencias }} pendências impedem o encerramento.
+        {% elif not conferencia_op %}Conferência indisponível.
+        {% elif fechamento_op.pronta_para_encerramento %}Nenhuma pendência. OP pronta para encerramento.
+        {% else %}Encerramento indisponível.
+        {% endif %}
+    {% endset %}
     {% if conferencia_op and pode_tentar %}
-    <form method="post" action="{{ url_for('confirmar_conferencia_embalagem_secundaria', op_id=op_selecionada.op_id) }}" data-form-encerramento class="es-confirm">
+    <form method="post" action="{{ url_for('confirmar_conferencia_embalagem_secundaria', op_id=op_selecionada.op_id) }}" id="es-form-encerramento" data-form-encerramento class="es-confirm">
         {% if request.args.get('retorno_consulta') == '1' %}
         <input type="hidden" name="retorno_consulta" value="1">
         {% endif %}
@@ -115,34 +125,25 @@
         <input type="hidden" name="idempotency_key" value="{{ chave_encerramento }}">
         {% if organizacao_pallets and not organizacao_pallets.completa %}<label class="es-pallet-note">Justificativa para encerrar com caixas sem pallet <input name="pallet_justificativa" required minlength="5"></label>{% endif %}
         <input type="hidden" name="versao_operacional" value="{{ fechamento_op.versao_operacional if fechamento_op else 0 }}">
-        {% if session.get("perfil") in ["admin", "pcp", "producao"] %}
-        <details class="es-disclosure">
-            <summary>Gerenciar não conformidades · <span data-es-nc-count>0 caixas marcadas</span></summary>
-            <p>Caixas marcadas ficam bloqueadas para estoque comercial.</p>
-            <div class="tabela-responsiva tabela-executiva"><table>
-                <thead><tr><th>Não conforme</th><th>Caixa / lote</th><th>Quantidade / peso</th><th>Motivo e descrição</th><th>Local e observações</th></tr></thead>
-                <tbody>{% for caixa in caixas_fechamento if caixa.status|upper not in ['CANCELADA','CANCELADO','ESTORNADA','ESTORNADO'] %}<tr class="pa-nc-item">
-                    <td><label><input type="checkbox" name="nc_caixa_id" value="{{ caixa.id }}" data-pa-nc-toggle> Bloquear</label></td>
-                    <td><strong>{{ caixa.codigo_caixa }}</strong><input type="hidden" name="nc_{{ caixa.id }}_lote" value="{{ caixa.codigo_caixa }}" disabled data-pa-nc-field><input type="hidden" name="nc_{{ caixa.id }}_apresentacao" value="Caixa de {{ op_selecionada.sku }}" disabled data-pa-nc-field></td>
-                    <td>{{ caixa.quantidade_bandejas|br_numero }} bandejas · {{ caixa.peso_liquido|br_numero(3) }} kg<input type="hidden" name="nc_{{ caixa.id }}_quantidade" value="{{ caixa.quantidade_bandejas }}" disabled data-pa-nc-field><input type="hidden" name="nc_{{ caixa.id }}_peso" value="{{ caixa.peso_liquido }}" disabled data-pa-nc-field><input type="hidden" name="nc_{{ caixa.id }}_unidade" value="BANDEJA" disabled data-pa-nc-field></td>
-                    <td><select name="nc_{{ caixa.id }}_motivo" disabled data-pa-nc-field data-pa-nc-required><option value="">Motivo</option>{% for motivo in motivos_nc %}<option>{{ motivo }}</option>{% endfor %}</select><textarea name="nc_{{ caixa.id }}_descricao" rows="2" placeholder="Descrição complementar" disabled data-pa-nc-field></textarea></td>
-                    <td><select name="nc_{{ caixa.id }}_local" disabled data-pa-nc-field data-pa-nc-required><option value="">Local de segregação</option>{% for local in locais_segregacao %}<option value="{{ local.id }}">{{ local.nome }}</option>{% endfor %}</select><textarea name="nc_{{ caixa.id }}_observacoes" rows="2" placeholder="Observações" disabled data-pa-nc-field></textarea></td>
-                </tr>{% else %}<tr><td colspan="5">Nenhuma caixa ativa vinculada.</td></tr>{% endfor %}</tbody>
-            </table></div>
-        </details>
-        {% endif %}
         <h3>Confirmação</h3>
         <div class="es-confirm-action">
-        <label><input type="checkbox" name="confirmacao" value="1" required> <strong>Conferi os lançamentos da Embalagem Secundária desta OP.</strong></label>
-        <button type="submit" class="botao-principal" data-botao-encerramento>Encerrar OP</button>
+            <div>
+                <p class="es-pending-summary" id="es-resumo-acao">{{ resumo_acao|trim }}</p>
+                {% if pendencias %}<p class="es-action-note">A confirmação registra a tentativa para avaliação da divergência.</p>{% endif %}
+                <label><input type="checkbox" name="confirmacao" value="1" required> <strong>Conferi os lançamentos da Embalagem Secundária desta OP.</strong></label>
+            </div>
+            <button type="submit" class="botao-principal" aria-describedby="es-resumo-acao" data-botao-encerramento>Encerrar OP</button>
         </div>
     </form>
-    {% elif fechamento_op.status != 'Encerrada' %}
-    <button type="button" class="botao-principal" disabled>Encerrar OP</button>
     {% else %}
-    <p>OP encerrada.</p>
+    <div class="es-confirm-action">
+        <p class="es-pending-summary" id="es-resumo-acao">{{ resumo_acao|trim }}</p>
+        {% if fechamento_op.status != 'Encerrada' %}
+        <button type="button" class="botao-principal" aria-describedby="es-resumo-acao" disabled>Encerrar OP</button>
+        {% endif %}
+    </div>
     {% endif %}
-        {% if organizacao_pallets %}
+        {% if organizacao_pallets and organizacao_pallets.totais.posicoes %}
         <details class="es-disclosure">
             <summary>Palletização · {{ organizacao_pallets.organizadas }} / {{ organizacao_pallets.totais.posicoes }} posições organizadas</summary>
             {% for pallet in organizacao_pallets.pallets %}<p><strong>{{ pallet.codigo }}</strong> · {{ pallet.totais.posicoes }} posição(ões), {{ pallet.totais.peso|br_numero(3) }} kg, {{ pallet.totais.bandejas|br_numero }} bandejas</p>{% endfor %}
@@ -199,8 +200,8 @@
     <p role="alert">Não foi possível consultar a prontidão desta OP.</p>
     {% endif %}
 </section>
-<section id="operacao-embalagem" class="es-operation" aria-labelledby="es-operation-title">
-    <h2 id="es-operation-title">Operação</h2>
+<section id="operacao-embalagem" class="es-operation" aria-labelledby="operacao">
+    <h2 id="operacao" tabindex="-1">Operação</h2>
     <p>Caixa padrão de {{ bandejas_por_caixa }} bandejas. Use caixa parcial para a sobra final.</p>
 {% if op_selecionada and fechamento_op and fechamento_op.op.status == "Aguardando Embalagem Secundária" and retomada_op and retomada_op.caixas_ativas > 0 %}
 <div class="card expedicao-card" id="retomar-embalagem-secundaria">
@@ -515,9 +516,26 @@
     <p>Conferência das caixas indisponível.</p>
     {% endif %}
 </section>
+        {% if conferencia_op and pode_tentar and session.get("perfil") in ["admin", "pcp", "producao"] %}
+        <details class="es-disclosure">
+            <summary>Gerenciar não conformidades · <span data-es-nc-count>0 caixas marcadas</span></summary>
+            <p>Caixas marcadas ficam bloqueadas para estoque comercial.</p>
+            <div class="tabela-responsiva tabela-executiva"><table>
+                <thead><tr><th>Não conforme</th><th>Caixa / lote</th><th>Quantidade / peso</th><th>Motivo e descrição</th><th>Local e observações</th></tr></thead>
+                <tbody>{% for caixa in caixas_fechamento if caixa.status|upper not in ['CANCELADA','CANCELADO','ESTORNADA','ESTORNADO'] %}<tr class="pa-nc-item">
+                    <td><label><input form="es-form-encerramento" type="checkbox" name="nc_caixa_id" value="{{ caixa.id }}" data-pa-nc-toggle> Bloquear</label></td>
+                    <td><strong>{{ caixa.codigo_caixa }}</strong><input form="es-form-encerramento" type="hidden" name="nc_{{ caixa.id }}_lote" value="{{ caixa.codigo_caixa }}" disabled data-pa-nc-field><input form="es-form-encerramento" type="hidden" name="nc_{{ caixa.id }}_apresentacao" value="Caixa de {{ op_selecionada.sku }}" disabled data-pa-nc-field></td>
+                    <td>{{ caixa.quantidade_bandejas|br_numero }} bandejas · {{ caixa.peso_liquido|br_numero(3) }} kg<input form="es-form-encerramento" type="hidden" name="nc_{{ caixa.id }}_quantidade" value="{{ caixa.quantidade_bandejas }}" disabled data-pa-nc-field><input form="es-form-encerramento" type="hidden" name="nc_{{ caixa.id }}_peso" value="{{ caixa.peso_liquido }}" disabled data-pa-nc-field><input form="es-form-encerramento" type="hidden" name="nc_{{ caixa.id }}_unidade" value="BANDEJA" disabled data-pa-nc-field></td>
+                    <td><select form="es-form-encerramento" name="nc_{{ caixa.id }}_motivo" disabled data-pa-nc-field data-pa-nc-required><option value="">Motivo</option>{% for motivo in motivos_nc %}<option>{{ motivo }}</option>{% endfor %}</select><textarea form="es-form-encerramento" name="nc_{{ caixa.id }}_descricao" rows="2" placeholder="Descrição complementar" disabled data-pa-nc-field></textarea></td>
+                    <td><select form="es-form-encerramento" name="nc_{{ caixa.id }}_local" disabled data-pa-nc-field data-pa-nc-required><option value="">Local de segregação</option>{% for local in locais_segregacao %}<option value="{{ local.id }}">{{ local.nome }}</option>{% endfor %}</select><textarea form="es-form-encerramento" name="nc_{{ caixa.id }}_observacoes" rows="2" placeholder="Observações" disabled data-pa-nc-field></textarea></td>
+                </tr>{% else %}<tr><td colspan="5">Nenhuma caixa ativa vinculada.</td></tr>{% endfor %}</tbody>
+            </table></div>
+        </details>
+        {% endif %}
 </section>
 {% endif %}
-<section id="historico-embalagem" class="es-history" aria-label="Histórico">
+<section id="historico-embalagem" class="es-history" aria-labelledby="historico">
+    <h2 id="historico" class="es-global-title" tabindex="-1">Visão global</h2>
 <details class="card es-disclosure" id="ops-aguardando-encerramento">
     <summary>OPs aguardando encerramento</summary>
 
@@ -547,7 +565,7 @@
         <p class="obs">Nenhuma OP aguarda conferência ou encerramento.</p>
     {% endif %}
 </details>
-<details class="card es-disclosure"><summary>Bandejas pendentes por OP · visão global</summary>
+<details class="card es-disclosure"><summary>Bandejas pendentes por OP</summary>
 
     {% if saldos_pi %}
     <div class="tabela-responsiva tabela-executiva expedicao-tabela">
@@ -584,7 +602,7 @@
         <p class="obs">Nenhuma bandeja pendente em PI.</p>
     {% endif %}
 </details>
-<details class="card es-disclosure"><summary>Últimas caixas formadas · visão global</summary>
+<details class="card es-disclosure"><summary>Últimas caixas formadas</summary>
 
     {% if caixas_pa %}
     <div class="tabela-responsiva tabela-executiva expedicao-tabela">
@@ -806,8 +824,25 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     atualizarSelecao();
 
+    const abas = Array.from(document.querySelectorAll(".es-tab"));
+    if (abas.length) {
+        function marcarAbaAtual() {
+            const destino = document.getElementById(window.location.hash.slice(1));
+            const secao = destino && destino.closest("section.es-readiness, section.es-operation, section.es-history");
+            const titulo = secao && secao.getAttribute("aria-labelledby");
+            const ativa = abas.find(function (aba) { return aba.hash === "#" + titulo; }) || abas[0];
+            abas.forEach(function (aba) {
+                if (aba === ativa) aba.setAttribute("aria-current", "location");
+                else aba.removeAttribute("aria-current");
+            });
+        }
+        marcarAbaAtual();
+        window.addEventListener("hashchange", marcarAbaAtual);
+    }
+
     document.querySelectorAll("[data-form-encerramento]").forEach(function (form) {
-        form.addEventListener("invalid", function (evento) {
+        document.addEventListener("invalid", function (evento) {
+            if (evento.target.form !== form) return;
             const detalhes = evento.target.closest("details");
             if (detalhes) detalhes.open = true;
         }, true);
