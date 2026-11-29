@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from flask import render_template, request, session, url_for
 
+from config import MARCA_SISTEMA
 from modules.auth.decorators import login_obrigatorio
 
 from .services import acessos_principais, cards_das_areas, montar_navegacao, nome_perfil
@@ -90,7 +91,7 @@ def register_navegacao_routes(app):
             request.view_args or {},
         )
         titulo = "Início"
-        subtitulo = "Visão geral e acessos autorizados do FrigoDatta."
+        subtitulo = f"Visão geral e acessos autorizados do {MARCA_SISTEMA}."
         if request.endpoint == "inicio":
             primeiro_nome = (session.get("nome") or "Usuário").strip().split()[0]
             subtitulo = f"Olá, {primeiro_nome}. Escolha uma área para começar."

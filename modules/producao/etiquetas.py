@@ -9,6 +9,8 @@ Foi pensado para Code 128/Zebra e nao envia dados para impressora nesta sprint.
 
 from datetime import datetime
 
+from config import MARCA_ABREVIADA
+
 
 ESTABELECIMENTO_PADRAO = "FrigoDatta"
 
@@ -64,7 +66,7 @@ def gerar_zpl(payload):
     linhas = [
         "^XA",
         "^CI28",
-        "^FO30,25^A0N,32,32^FDFRIGODATTA^FS",
+        f"^FO30,25^A0N,32,32^FD{MARCA_ABREVIADA}^FS",
         f"^FO30,65^A0N,26,26^FD{escapar_zpl(payload['produto'])}^FS",
         f"^FO30,105^A0N,24,24^FDOP {payload['op']}  CX {payload['numero_caixa']}^FS",
         f"^FO30,140^A0N,24,24^FDLote: {escapar_zpl(payload['lote'])}^FS",

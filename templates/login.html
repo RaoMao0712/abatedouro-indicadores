@@ -3,13 +3,13 @@
 {% block conteudo %}
 <div class="fd-login-shell">
     <header class="fd-login-topbar">
-        <a class="fd-login-brand" href="{{ url_for('login') }}" aria-label="FrigoDatta — São Pedro Galinha Regional">
-            <img src="{{ url_for('static', filename='imagens/logo.png') }}" alt="São Pedro Galinha Regional">
+        <a class="fd-login-brand" href="{{ url_for('login') }}" aria-label="{{ marca }} — São Pedro Galinha Regional">
+            <img class="fd-cliente-logo" src="{{ url_for('static', filename='imagens/logo.png') }}" alt="São Pedro Galinha Regional">
             <span class="fd-login-brand-divider" aria-hidden="true"></span>
-            <span class="fd-login-wordmark">FRIGO<strong>DATTA</strong></span>
+            <img class="w2w-login-logo" src="{{ url_for('static', filename='imagens/wings2win/wings2win-horizontal.svg') }}" alt="{{ marca }}">
         </a>
 
-        <form class="fd-login-form" method="POST" aria-label="Acesso ao FrigoDatta">
+        <form class="fd-login-form" method="POST" aria-label="Acesso ao {{ marca }}">
             <div class="fd-login-field">
                 <label for="login-email">E-mail</label>
                 <div class="fd-login-input-wrap">
@@ -33,15 +33,15 @@
 
     <main class="fd-login-hero">
         <section class="fd-login-copy" aria-labelledby="fd-login-title">
-            <h1 id="fd-login-title"><span>Gestão integrada da</span><strong>operação avícola.</strong></h1>
+            <h1 id="fd-login-title"><span>Gestão e Inteligência</span><strong>Industrial</strong></h1>
             <span class="fd-login-accent" aria-hidden="true"></span>
-            <p>Controle da produção, estoque, rastreabilidade<br>e expedição com segurança e eficiência.</p>
+            <p>Controle da produção, estoque, rastreabilidade<br> e expedição com segurança e eficiência.</p>
         </section>
         <img class="fd-login-art" src="{{ url_for('static', filename='imagens/login-hero-industrial.png') }}" alt="Ilustração de uma linha industrial avícola com esteira e caixas">
         <div class="fd-login-curves" aria-hidden="true"><span></span><span></span></div>
     </main>
 
-    <footer class="fd-login-footer">Frigo Datta <span aria-hidden="true">|</span> São Pedro Galinha Regional</footer>
+    <footer class="fd-login-footer">{{ marca }} <span aria-hidden="true">|</span> {{ config.get('ASSINATURA_INSTITUCIONAL', 'Powered by Prumo') }}</footer>
 </div>
 <script src="{{ url_for('static', filename='login.js', v='login-exat7-20261104') }}" defer></script>
 {% endblock %}

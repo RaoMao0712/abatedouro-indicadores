@@ -262,7 +262,7 @@ def test_pdf_a4_horizontal_identidade_e_acentos(base):
     texto = "\n".join(p.extract_text() or "" for p in leitor.pages)
     assert "ABATEDOURO DE AVES SÃO PEDRO" in texto
     assert "LF Boratto Abatedouro de Aves Ltda." in texto
-    assert "Documento gerado pelo FrigoDatta" in texto
+    assert "Documento gerado pelo Wings2Win · Powered by Prumo" in texto
     assert "Cliente Homologação" in texto
 
 

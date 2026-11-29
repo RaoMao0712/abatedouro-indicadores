@@ -1,5 +1,5 @@
 /*
- * Login FrigoDatta — folha autocontida e carregada após os estilos globais.
+ * Login Wings2Win — folha autocontida e carregada após os estilos globais.
  * O prefixo da página impede interferência nos demais módulos do sistema.
  */
 .fd-login-page {
@@ -60,11 +60,11 @@
     flex: 0 0 auto;
     align-items: center;
     gap: 0;
-    color: #173f5b;
+    color: var(--w2w-marinho);
     text-decoration: none;
 }
 
-.fd-login-page .fd-login-brand img {
+.fd-login-page .fd-login-brand .fd-cliente-logo {
     display: block;
     width: 112px;
     height: 58px;
@@ -85,18 +85,11 @@
     font-size: 0;
 }
 
-.fd-login-page .fd-login-brand .fd-login-wordmark {
-    display: inline;
-    padding: 0;
-    border: 0;
-    color: #173f5b;
-    font-size: 27px;
-    font-weight: 900;
-    letter-spacing: .06em;
-}
-
-.fd-login-page .fd-login-brand .fd-login-wordmark strong {
-    color: #ed761c;
+.fd-login-page .fd-login-brand .w2w-login-logo {
+    display: block;
+    width: clamp(148px, 18vw, 275px);
+    height: auto;
+    object-fit: contain;
 }
 
 .fd-login-page .fd-login-form {
@@ -176,7 +169,7 @@
     border-radius: 8px;
     outline: 0;
     background: rgba(255, 255, 255, .94) !important;
-    color: #173f5b !important;
+    color: var(--w2w-marinho) !important;
     font: inherit;
     box-shadow: 0 3px 12px rgba(31, 73, 99, .06);
     transition: border-color .2s, box-shadow .2s;
@@ -282,7 +275,7 @@
 
 .fd-login-page .fd-login-copy h1 {
     margin: 0;
-    color: #173f5b;
+    color: var(--w2w-marinho);
     font-size: clamp(45px, 4.6vw, 78px);
     line-height: 1.03;
     letter-spacing: -.045em;
@@ -290,8 +283,8 @@
 
 .fd-login-page .fd-login-copy h1 span,
 .fd-login-page .fd-login-copy h1 strong { display: block; white-space: nowrap; }
-.fd-login-page .fd-login-copy h1 span { color: #173f5b; font-weight: 780; }
-.fd-login-page .fd-login-copy h1 strong { color: #ed761c; font-weight: 900; }
+.fd-login-page .fd-login-copy h1 span { color: var(--w2w-marinho); font-weight: 780; }
+.fd-login-page .fd-login-copy h1 strong { color: var(--w2w-marinho); font-weight: 900; }
 
 .fd-login-page .fd-login-accent {
     display: block;
@@ -301,7 +294,7 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
-    background: #ed761c;
+    background: var(--w2w-laranja);
 }
 
 .fd-login-page .fd-login-copy p {
@@ -344,7 +337,7 @@
     height: 210px;
     padding: 0;
     border: 4px solid transparent;
-    border-top-color: #ed761c;
+    border-top-color: var(--w2w-marinho);
     border-radius: 50%;
     transform: rotate(-4deg);
     opacity: .92;
@@ -365,7 +358,7 @@
     justify-content: center;
     min-height: 42px;
     padding: 0 24px;
-    background: #173f5b;
+    background: var(--w2w-marinho);
     color: #fff;
     font-size: 13px;
     font-weight: 700;
@@ -394,9 +387,9 @@
 
 @media (max-width: 800px) {
     .fd-login-page .fd-login-topbar { display: block; padding: 18px 22px; }
-    .fd-login-page .fd-login-brand img { width: 94px; max-width: 94px; height: 49px; max-height: 49px; }
+    .fd-login-page .fd-login-brand .fd-cliente-logo { width: 94px; max-width: 94px; height: 49px; max-height: 49px; }
     .fd-login-page .fd-login-brand .fd-login-brand-divider { height: 34px; margin: 0 13px; }
-    .fd-login-page .fd-login-brand .fd-login-wordmark { font-size: 22px; }
+    .fd-login-page .fd-login-brand .w2w-login-logo { width: clamp(136px, 41vw, 220px); }
     .fd-login-page .fd-login-form { display: flex; width: 100%; max-width: none; margin-top: 20px; }
     .fd-login-page .fd-login-field:first-child,
     .fd-login-page .fd-login-field:nth-child(2) { flex: 1 1 100%; width: 100%; }
@@ -415,7 +408,7 @@
 @media (max-height: 760px) and (min-width: 1121px) {
     .fd-login-page .fd-login-shell { grid-template-rows: 106px minmax(0, 1fr) 42px; min-height: 620px; }
     .fd-login-page .fd-login-topbar { padding-top: 12px; }
-    .fd-login-page .fd-login-brand img { height: 48px; max-height: 48px; }
+    .fd-login-page .fd-login-brand .fd-cliente-logo { height: 48px; max-height: 48px; }
     .fd-login-page .fd-login-copy { padding-top: 36px; }
     .fd-login-page .fd-login-copy h1 { font-size: clamp(42px, 4.25vw, 66px); }
     .fd-login-page .fd-login-accent { margin: 18px 0 15px; }

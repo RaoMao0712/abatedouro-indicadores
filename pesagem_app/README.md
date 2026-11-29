@@ -1,6 +1,6 @@
-# FrigoDatta Pesagem
+# Wings2Win Pesagem
 
-Aplicativo independente para pesagem, etiquetagem e posterior integracao controlada com o FrigoDatta.
+Aplicativo independente para pesagem, etiquetagem e posterior integracao controlada com o Wings2Win.
 
 ## Principios
 
@@ -9,7 +9,7 @@ Aplicativo independente para pesagem, etiquetagem e posterior integracao control
 - Manter banco de dados proprio.
 - Tratar Weightech WT1000 e Zebra ZD220 como primeiros adaptadores, nao como dependencias do nucleo.
 - Permitir novos modelos e marcas por meio de novos adaptadores.
-- Integrar com o FrigoDatta somente apos validacao operacional.
+- Integrar com o Wings2Win somente apos validacao operacional.
 
 ## Estrutura
 

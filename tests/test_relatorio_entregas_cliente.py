@@ -192,7 +192,7 @@ def test_cabecalho_emitente_e_sistema_ficam_separados_no_pdf():
     texto = "\n".join(p.extract_text() or "" for p in PdfReader(BytesIO(pdf)).pages)
     assert EMPRESA_EMITENTE == "LF Boratto Abatedouro de Aves Ltda."
     assert ESTABELECIMENTO_DOCUMENTO == "ABATEDOURO DE AVES SÃO PEDRO"
-    assert IDENTIFICACAO_TECNOLOGIA == "Documento gerado pelo FrigoDatta"
+    assert IDENTIFICACAO_TECNOLOGIA == "Documento gerado pelo Wings2Win · Powered by Prumo"
     assert ESTABELECIMENTO_DOCUMENTO in texto
     assert "DOCUMENTO OFICIAL" in texto
     assert EMPRESA_EMITENTE in texto
@@ -200,7 +200,7 @@ def test_cabecalho_emitente_e_sistema_ficam_separados_no_pdf():
     assert "FrigoDatta Abatedouro" not in texto
     assert "ABATEDOURO - DOCUMENTO OFICIAL" not in texto
     assert "Frigo Datta" not in texto
-    assert MARCA_SISTEMA == "FrigoDatta"
+    assert MARCA_SISTEMA == "Wings2Win"
 
 
 def test_pdf_multipagina_repete_cabecalho_e_identificacao_de_pagina():

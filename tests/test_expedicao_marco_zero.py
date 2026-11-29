@@ -430,7 +430,7 @@ class ExpedicaoMarcoZeroTest(unittest.TestCase):
             sessao.update({"usuario_id": 3, "nome": "PCP", "perfil": "pcp"})
         resposta = cliente.get(f"/expedicao/{romaneio}/imprimir")
         self.assertEqual(resposta.status_code, 200)
-        self.assertIn(b"FrigoDatta", resposta.data)
+        self.assertIn(b"Wings2Win", resposta.data)
 
     def test_09_validade_novos_registros_e_de_um_ano(self):
         self.assertEqual(calcular_validade_padrao("2026-07-24"), "2027-07-24")

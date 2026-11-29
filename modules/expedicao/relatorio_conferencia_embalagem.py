@@ -11,6 +11,9 @@ from reportlab.lib.units import mm
 from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 
+from config import MARCA_SISTEMA
+
+
 def _texto(valor, padrao="-"):
     return escape(str(valor if valor not in (None, "") else padrao))
 
@@ -29,7 +32,7 @@ def gerar_relatorio_conferencia_embalagem_pdf(op, conferencia, usuario_emissao):
     normal = ParagraphStyle("normal-emb", parent=estilos["BodyText"], fontName="Helvetica", fontSize=7.2, leading=9)
     pequeno = ParagraphStyle("pequeno-emb", parent=normal, fontSize=6.2, leading=7.5, textColor=colors.HexColor("#475467"))
     titulo = ParagraphStyle("titulo-emb", parent=estilos["Title"], fontName="Helvetica-Bold", fontSize=15, leading=18,
-                            textColor=colors.HexColor("#143D59"))
+                            textColor=colors.HexColor("#0B2D57"))
     subtitulo = ParagraphStyle("subtitulo-emb", parent=normal, fontSize=8.5, leading=11)
     direita = ParagraphStyle("direita-emb", parent=normal, alignment=TA_RIGHT)
     centro = ParagraphStyle("centro-emb", parent=normal, alignment=TA_CENTER)
@@ -40,7 +43,7 @@ def gerar_relatorio_conferencia_embalagem_pdf(op, conferencia, usuario_emissao):
         canvas.line(10 * mm, 9 * mm, pagina[0] - 10 * mm, 9 * mm)
         canvas.setFont("Helvetica", 6.5)
         canvas.setFillColor(colors.HexColor("#667085"))
-        canvas.drawString(10 * mm, 5.5 * mm, f"FrigoDatta · Conferência analítica da OP #{op.get('id', '-')}")
+        canvas.drawString(10 * mm, 5.5 * mm, f"{MARCA_SISTEMA} · Conferência analítica da OP #{op.get('id', '-')}")
         canvas.drawRightString(pagina[0] - 10 * mm, 5.5 * mm, f"Página {documento.page}")
         canvas.restoreState()
 
@@ -64,10 +67,11 @@ def gerar_relatorio_conferencia_embalagem_pdf(op, conferencia, usuario_emissao):
         Spacer(1, 3 * mm),
     ]
 
+    cabecalho = ParagraphStyle("cabecalho", parent=centro, textColor=colors.white, fontName="Helvetica-Bold")
     dados = [[
-        Paragraph("Caixa", centro), Paragraph("Hora", centro), Paragraph("Bruto", centro),
-        Paragraph("Tara", centro), Paragraph("Líquido", centro), Paragraph("Bandejas", centro),
-        Paragraph("Status", centro), Paragraph("Usuário", centro),
+        Paragraph("Caixa", cabecalho), Paragraph("Hora", cabecalho), Paragraph("Bruto", cabecalho),
+        Paragraph("Tara", cabecalho), Paragraph("Líquido", cabecalho), Paragraph("Bandejas", cabecalho),
+        Paragraph("Status", cabecalho), Paragraph("Usuário", cabecalho),
     ]]
     inativos = {"ESTORNADA", "ESTORNADO", "CANCELADA", "CANCELADO"}
     for caixa in conferencia.get("caixas", []):

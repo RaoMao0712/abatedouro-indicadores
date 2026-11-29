@@ -189,7 +189,7 @@ def test_tela_interna_exibe_hero_global_com_inicio_e_voltar():
 
 def test_design_system_global_e_aplicado_apenas_na_area_autenticada():
     html = html_inicio("admin")
-    assert 'design-system.css?v=global-20261104-1' in html
+    assert 'design-system.css?v=w2w-b01' in html
     assert '<body class="fd-authenticated">' in html
 
     login = app.test_client().get("/").get_data(as_text=True)
@@ -233,7 +233,10 @@ def test_login_institucional_preserva_contrato_de_autenticacao():
     assert 'class="fd-login-shell"' in html
     assert 'class="fd-login-form"' in html
     assert 'class="fd-login-art"' in html
-    assert "login.css?v=hotfix-20261104-3" in html
+    assert "login.css?v=w2w-b01" in html
+    assert "Wings2Win | Gestão e Inteligência Industrial" in html
+    assert "Powered by Prumo" in html
+    assert "wings2win/favicon.svg" in html
     assert 'name="email"' in html
     assert 'name="senha"' in html
     assert 'action=' not in html
@@ -268,6 +271,8 @@ def test_logo_oficial_e_preservada_no_hero():
     html = html_inicio("admin")
     assert 'src="/static/imagens/logo.png' in html
     assert 'class="fd-hero-brand"' in html
+    assert 'class="w2w-hero-logo"' in html
+    assert 'wings2win/wings2win-horizontal.svg' in html
 
 
 def test_pizza_e_mapa_de_origem_permanecem_no_template():

@@ -6,11 +6,12 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet,ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle
+from config import MARCA_SISTEMA
 from filters import formatar_moeda_br
 
 VERDE=colors.HexColor("#173B2A")
 def _pagina(canvas,doc):
-    canvas.saveState(); canvas.setFillColor(VERDE); canvas.setFont("Helvetica-Bold",13); canvas.drawString(14*mm,282*mm,"FRIGODATTA")
+    canvas.saveState(); canvas.setFillColor(VERDE); canvas.setFont("Helvetica-Bold",13); canvas.drawString(14*mm,282*mm,MARCA_SISTEMA)
     canvas.setFont("Helvetica-Bold",9); canvas.drawString(14*mm,276*mm,"REQUISIÇÃO DE COMPRA")
     canvas.setStrokeColor(VERDE); canvas.line(14*mm,272*mm,196*mm,272*mm)
     canvas.setFillColor(colors.grey); canvas.setFont("Helvetica",7); canvas.drawString(14*mm,9*mm,"Documento de necessidade de aquisição externa")

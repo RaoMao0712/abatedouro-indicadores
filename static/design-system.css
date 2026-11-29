@@ -1,14 +1,14 @@
-/* FrigoDatta Design System — Home como referência visual mestra. */
+/* Wings2Win — base visual das áreas de trabalho. */
 :root {
-    --fd-bg: #edf1f5;
-    --fd-surface: #ffffff;
+    --fd-bg: var(--w2w-fundo);
+    --fd-surface: var(--w2w-superficie);
     --fd-surface-soft: #f5f7f9;
     --fd-border: #ccd4dd;
     --fd-border-soft: #dde3e9;
-    --fd-text: #172033;
+    --fd-text: var(--w2w-marinho);
     --fd-text-muted: #64748b;
-    --fd-blue: #1267b2;
-    --fd-blue-hover: #0d579a;
+    --fd-blue: var(--w2w-azul);
+    --fd-blue-hover: var(--w2w-azul-escuro);
     --fd-blue-soft: #e7f0fa;
     --fd-blue-border: #91b8dc;
     --fd-success: #18794e;
@@ -61,8 +61,14 @@ body.fd-authenticated .fd-hero-brand {
     border-right: 1px solid var(--fd-border);
 }
 
-body.fd-authenticated .fd-hero-brand img { width: 42px; height: 42px; }
-body.fd-authenticated .fd-hero-brand span { font-size: clamp(16px, 1.2vw, 20px); }
+body.fd-authenticated .fd-hero-brand .fd-cliente-logo { width: 42px; height: 42px; }
+body.fd-authenticated .fd-hero-brand .w2w-hero-logo {
+    width: clamp(130px, 12vw, 177px);
+    height: auto;
+    min-width: 0;
+    max-height: 40px;
+    object-fit: contain;
+}
 
 body.fd-authenticated .fd-hero-copy {
     display: grid;

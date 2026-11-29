@@ -7,6 +7,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from config import MARCA_SISTEMA
 from . import repositories as repository
 from modules.custos.services import CATEGORIAS_CUSTOS
 from modules.cmv.services import resumo_periodo as buscar_resumo_cmv
@@ -395,7 +396,7 @@ def gerar_excel_dre_gerencial(competencia, dados):
     )
 
     ws.merge_cells("A1:D1")
-    ws["A1"] = "FRIGODATTA — DRE Gerencial Industrial"
+    ws["A1"] = f"{MARCA_SISTEMA} — DRE Gerencial Industrial"
     ws["A1"].fill = fill_topo
     ws["A1"].font = fonte_titulo
     ws["A1"].alignment = Alignment(horizontal="center")
