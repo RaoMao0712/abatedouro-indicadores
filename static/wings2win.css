@@ -1,10 +1,10 @@
 /* Paleta institucional compartilhada por login e áreas autenticadas. */
 :root {
-    --w2w-marinho: #0b2d57;
+    --w2w-marinho: #002246;
     --w2w-azul: #126eb8;
     --w2w-azul-escuro: #0d579a;
-    --w2w-ciano: #2ec5ff;
-    --w2w-laranja: #ff6a00;
+    --w2w-ciano: #00a4e8;
+    --w2w-laranja: #fe7e02;
     --w2w-fundo: #e9eff6;
     --w2w-superficie: #fff;
 }

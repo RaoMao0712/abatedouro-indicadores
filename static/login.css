@@ -87,8 +87,9 @@
 
 .fd-login-page .fd-login-brand .w2w-login-logo {
     display: block;
-    width: clamp(148px, 18vw, 275px);
+    width: clamp(114px, 14vw, 140px);
     height: auto;
+    max-height: 88px;
     object-fit: contain;
 }
 
@@ -389,7 +390,7 @@
     .fd-login-page .fd-login-topbar { display: block; padding: 18px 22px; }
     .fd-login-page .fd-login-brand .fd-cliente-logo { width: 94px; max-width: 94px; height: 49px; max-height: 49px; }
     .fd-login-page .fd-login-brand .fd-login-brand-divider { height: 34px; margin: 0 13px; }
-    .fd-login-page .fd-login-brand .w2w-login-logo { width: clamp(136px, 41vw, 220px); }
+    .fd-login-page .fd-login-brand .w2w-login-logo { width: 112px; max-height: 74px; }
     .fd-login-page .fd-login-form { display: flex; width: 100%; max-width: none; margin-top: 20px; }
     .fd-login-page .fd-login-field:first-child,
     .fd-login-page .fd-login-field:nth-child(2) { flex: 1 1 100%; width: 100%; }

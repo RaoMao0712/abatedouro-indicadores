@@ -7,16 +7,16 @@
     <title>{% if hero_titulo is defined and hero_titulo %}{{ hero_titulo }} | {{ marca }}{% else %}{{ marca }} | {{ descricao }}{% endif %}</title>
     <meta name="application-name" content="{{ marca }}">
     <meta name="description" content="{{ descricao }} · {{ config.get('ASSINATURA_INSTITUCIONAL', 'Powered by Prumo') }}">
-    <meta name="theme-color" content="#0B2D57">
-    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='imagens/wings2win/favicon.ico') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='imagens/wings2win/favicon.svg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='imagens/wings2win/icone-180.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='wings2win.css', v='w2w-b01') }}">
+    <meta name="theme-color" content="#002246">
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='imagens/wings2win/favicon.ico', v='w2w-b01.1') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='imagens/wings2win/favicon.svg', v='w2w-b01.1') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='imagens/wings2win/icone-180.png', v='w2w-b01.1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='wings2win.css', v='w2w-b01.1') }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='portal-compras-20261027') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='navigation.css', v='inicio-reto-20261030') }}">
-    {% if session.get('usuario_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='design-system.css', v='w2w-b01') }}">{% endif %}
-    {% if request.endpoint == 'login' %}<link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='w2w-b01') }}">{% endif %}
+    {% if session.get('usuario_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='design-system.css', v='w2w-b01.1') }}">{% endif %}
+    {% if request.endpoint == 'login' %}<link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='w2w-b01.1') }}">{% endif %}
     {% if request.endpoint == 'consultar_op' %}<link rel="stylesheet" href="{{ url_for('static', filename='consultar-op.css', v='filtros-1') }}">{% endif %}
     {% if request.endpoint == 'embalagem_secundaria' %}<link rel="stylesheet" href="{{ url_for('static', filename='embalagem-secundaria.css', v='acabamento-1') }}">{% endif %}
 </head>
@@ -42,7 +42,7 @@
         <section class="fd-hero" aria-labelledby="fd-page-title">
             <a class="fd-hero-brand" href="{{ url_for('inicio') }}" aria-label="{{ marca }} — Início">
                 <img class="fd-cliente-logo" src="{{ url_for('static', filename='imagens/logo.png') }}" alt="São Pedro Abatedouro">
-                <img class="w2w-hero-logo" src="{{ url_for('static', filename='imagens/wings2win/wings2win-horizontal.svg') }}" alt="{{ marca }}">
+                <img class="w2w-hero-logo" src="{{ url_for('static', filename='imagens/wings2win/w2w-compacto.svg', v='w2w-b01.1') }}" alt="{{ marca }}">
             </a>
             <div class="fd-hero-copy">
                 <h1 id="fd-page-title">{{ hero_titulo }}</h1>

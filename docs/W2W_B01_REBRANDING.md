@@ -25,3 +25,7 @@ Foram capturados pares de imagens da revisão-base e da alteração com dados de
 A validação não requer alterar o banco de produção nem reemitir documentos históricos.
 
 Na execução comparativa da suíte completa, a revisão-base teve 1.137 aprovações, 224 ignorados, 19 falhas e 192 erros de teste. A execução do rebranding reproduziu os mesmos 19 casos de falha e 192 erros e sinalizou dois contratos visuais com versões antigas de CSS. As expectativas visuais foram atualizadas e o reteste do arquivo de navegação teve 29 aprovações. O teste direcionado de PostgreSQL e os dois testes de PDF e conferência também passaram.
+
+## Atualização W2W-B01.1
+
+A referência visual definitiva substitui os ativos deste marco. O [guia de identidade visual](IDENTIDADE_VISUAL_WINGS2WIN.md) registra a arte vigente, seus derivados e as aplicações no ERP. As evidências e os resultados acima documentam a entrega original.
