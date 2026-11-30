@@ -1,4 +1,12 @@
 {% extends "base.html" %}
+{% macro acao_etiqueta_pdf(caixa, csrf) %}
+{% if (caixa.unidade_estoque or 'CAIXA')|upper == 'CAIXA' and caixa.status|upper not in ['ESTORNADA','ESTORNADO','CANCELADA','CANCELADO','INVALIDADA','INVALIDADO'] %}
+<form method="post" action="{{ url_for('pdf_etiqueta_caixa', caixa_id=caixa.id) }}" target="_blank" rel="noopener">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button type="submit" class="botao-dre-exportar" aria-label="Imprimir ou reimprimir etiqueta PDF da caixa {{ caixa.codigo_caixa }}">Imprimir / reimprimir PDF</button>
+</form>
+{% endif %}
+{% endmacro %}
 {% block conteudo %}
 <div class="es-page">
 <header class="es-header">
@@ -6,7 +14,9 @@
     <nav aria-label="Consultas relacionadas">
         <a href="{{ url_for('estoque_produtos') }}">Estoque PI/PA</a>
         <a href="{{ url_for('expedicao') }}">Romaneios</a>
+        <a href="{{ url_for('pdf_etiqueta_teste') }}" target="_blank" rel="noopener">Etiqueta de teste (PDF)</a>
     </nav>
+    <p class="obs">Para imprimir etiquetas, selecione a Elgin L42-DT, o formato W2W - 100 x 50 e tamanho real (100%), sem ajuste automático.</p>
 </header>
 
 <section class="card es-summary" aria-label="Ordem de produção">
@@ -442,9 +452,10 @@
                     <td>{{ caixa.codigo_caixa }}<br><small>{{ caixa.criado_em or '-' }} · {{ caixa.usuario_lancamento or '-' }}</small></td>
                     <td><strong>{{ caixa.status }}</strong>{% if caixa.bloqueios %}<br><small>{{ caixa.bloqueios|join(' ') }}</small>{% endif %}</td>
                     <td>
+                        {{ acao_etiqueta_pdf(caixa, csrf_estorno) }}
                         {% if ultimo_job %}<strong>{{ ultimo_job.state|replace('_', ' ')|title }}</strong><br><small>{{ ultimo_job.job_uuid[:8] }} · geração {{ ultimo_job.generation }}</small>
                         {% elif label_printing_enabled %}<span class="obs">Sem modelo compatível</span>
-                        {% else %}<span class="obs">Desabilitada</span>{% endif %}
+                        {% else %}<span class="obs">Impressão automática desabilitada</span>{% endif %}
                         {% if etiqueta_jobs %}<details><summary>Histórico ({{ etiqueta_jobs|length }})</summary>{% for job in etiqueta_jobs %}<small>G{{ job.generation }} · {{ job.state|replace('_',' ') }}{% if job.box_reversed %} · caixa estornada{% endif %}<br></small>{% endfor %}</details>{% endif %}
                     </td>
                     <td>{% if caixa.possivel_duplicidade %}<strong style="color:#b54708;">Possível duplicidade</strong>{% else %}<span class="obs">—</span>{% endif %}</td>
@@ -614,6 +625,7 @@
                     <th>Bandejas</th>
                     <th>Peso líquido</th>
                     <th>Status</th>
+                    <th>Etiqueta</th>
                 </tr>
             </thead>
             <tbody>
@@ -624,6 +636,7 @@
                     <td>{{ caixa.quantidade_bandejas|br_numero }}</td>
                     <td>{{ caixa.peso_liquido|br_numero }}</td>
                     <td>{{ caixa.status }}</td>
+                    <td>{{ acao_etiqueta_pdf(caixa, csrf_estorno) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

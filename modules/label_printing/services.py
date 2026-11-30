@@ -11,6 +11,7 @@ import uuid
 from flask import current_app, has_app_context
 
 from database import DATABASE_URL, conectar, q, transaction
+from modules.expedicao.estornos_embalagem import STATUS_INATIVOS
 
 
 TIPO_ETIQUETA_CAIXA = "CAIXA_PA"
@@ -103,6 +104,28 @@ def _auditar(cursor, entidade, identificador, acao, *, ator=None, detalhes=None)
          json.dumps(detalhes or {}, ensure_ascii=False, sort_keys=True), _agora()))
 
 
+def buscar_caixa_etiqueta_cursor(cursor, caixa_id, *, bloquear=False):
+    sql = "SELECT * FROM pa_caixas WHERE id=?"
+    if bloquear and DATABASE_URL:
+        sql += " FOR UPDATE"
+    cursor.execute(q(sql), (caixa_id,))
+    caixa = cursor.fetchone()
+    if caixa is None:
+        raise LookupError("Caixa não encontrada.")
+    cursor.execute(q("""
+        SELECT DISTINCT comp.op_id, op.status
+        FROM pa_caixa_composicao comp
+        LEFT JOIN ordens_producao op ON op.id=comp.op_id
+        WHERE comp.caixa_id=? ORDER BY comp.op_id
+    """), (caixa_id,))
+    return caixa, cursor.fetchall()
+
+
+def caixa_etiqueta_inativa(caixa, ops):
+    estados = STATUS_INATIVOS | {"INVALIDADA", "INVALIDADO"}
+    return any(str(item["status"] or "").strip().upper() in estados for item in [caixa, *ops])
+
+
 def _snapshot_caixa(cursor, caixa_id):
     cursor.execute(q("SELECT * FROM pa_caixas WHERE id=?"), (caixa_id,))
     caixa = cursor.fetchone()
@@ -191,14 +214,25 @@ def invalidar_jobs_caixa_cursor(cursor, caixa_id, *, motivo="CAIXA_ESTORNADA"):
     _auditar(cursor, "BOX", caixa_id, "JOBS_INVALIDADOS_POR_ESTORNO", detalhes={"motivo": motivo})
 
 
-def solicitar_reimpressao(caixa_id, *, usuario, justificativa):
+def solicitar_reimpressao(caixa_id, *, usuario, justificativa, op_id=None):
     justificativa = str(justificativa or "").strip()
     if len(justificativa) < 10:
         raise ValueError("Informe uma justificativa de reimpressão com ao menos 10 caracteres.")
     if not _flag("LABEL_PRINTING_ENABLED"):
         raise ValueError("Impressão de etiquetas está desabilitada.")
     with transaction() as conn:
-        cursor = conn.cursor(); snapshot = _snapshot_caixa(cursor, caixa_id)
+        cursor = conn.cursor()
+        if not DATABASE_URL:
+            cursor.execute("BEGIN IMMEDIATE")
+        try:
+            caixa, ops = buscar_caixa_etiqueta_cursor(cursor, caixa_id, bloquear=True)
+        except LookupError as erro:
+            raise ValueError(str(erro)) from erro
+        if op_id is not None and all(op["op_id"] != op_id for op in ops):
+            raise ValueError("A caixa não pertence a esta OP.")
+        if caixa_etiqueta_inativa(caixa, ops):
+            raise ValueError("Caixa ou OP invalidada, cancelada ou estornada.")
+        snapshot = _snapshot_caixa(cursor, caixa_id)
         cursor.execute(q("""SELECT * FROM label_print_jobs WHERE caixa_id=? AND label_type=?
             ORDER BY generation DESC LIMIT 1"""), (caixa_id, TIPO_ETIQUETA_CAIXA))
         original = cursor.fetchone()

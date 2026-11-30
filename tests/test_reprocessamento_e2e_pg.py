@@ -103,6 +103,87 @@ def semear_caixa_cortada(cursor, op_id, codigo, bandejas):
     return caixa_id
 
 
+def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
+    from io import BytesIO
+
+    from pypdf import PdfReader
+
+    from modules.label_printing.pdf_caixa import identificador_caixa
+
+    app, transaction = ambiente
+    op_id = criar_op_pg(transaction, "Galinha Cortada", 24, "Fixture Etiqueta")
+    with transaction() as conn:
+        cursor = conn.cursor()
+        caixa_id = semear_caixa_cortada(cursor, op_id, "CX-ETIQUETA-HIST", 12)
+        outra_id = semear_caixa_cortada(cursor, op_id, "CX-ETIQUETA-ESTORNADA", 12)
+        sem_peso = semear_caixa_cortada(cursor, op_id, "CX-ETIQUETA-SEM-PESO", 12)
+        cursor.execute("UPDATE pa_caixas SET status='Estornada' WHERE id=%s", (outra_id,))
+        cursor.execute("UPDATE pa_caixas SET peso_liquido=NULL WHERE id=%s", (sem_peso,))
+        cursor.execute("UPDATE ordens_producao SET status='Encerrada' WHERE id=%s", (op_id,))
+
+    def estado_operacional():
+        tabelas = ("ordens_producao", "pa_caixas", "pa_caixa_composicao",
+                   "estoque_produto_intermediario", "estoque_eventos", "pa_movimentacoes",
+                   "expedicoes", "expedicao_itens", "label_print_jobs")
+        with transaction() as conn:
+            cursor = conn.cursor()
+            resultado = {}
+            for tabela in tabelas:
+                cursor.execute(f"SELECT * FROM {tabela} ORDER BY id")
+                resultado[tabela] = cursor.fetchall()
+            return resultado
+
+    antes = estado_operacional()
+    cliente = app.test_client()
+    rota = f"/embalagem-secundaria/caixas/{caixa_id}/etiqueta.pdf"
+    dados = {"csrf_token": "etiqueta-e2e"}
+    assert cliente.post(rota, data=dados).status_code == 302
+    with cliente.session_transaction() as sessao:
+        sessao.update(usuario_id=1, nome="Operador Etiqueta", perfil="expedicao",
+                      estorno_embalagem_csrf="etiqueta-e2e")
+    assert cliente.post(rota, data=dados).status_code == 302
+    with cliente.session_transaction() as sessao:
+        sessao["perfil"] = "producao"
+    assert cliente.post(rota).status_code == 403
+    conferencia = cliente.get(f"/embalagem-secundaria?op_id={op_id}&ver_caixas=1")
+    assert conferencia.status_code == 200
+    assert f'action="{rota}"' in conferencia.get_data(as_text=True)
+    codigo = identificador_caixa(caixa_id)
+    inicial = cliente.post(rota, data=dados)
+    assert inicial.status_code == 200 and inicial.mimetype == "application/pdf"
+    assert "no-store" in inicial.headers["Cache-Control"]
+    assert cliente.post(rota, data=dados).data == inicial.data
+    pdf = PdfReader(BytesIO(inicial.data))
+    assert len(pdf.pages) == 1
+    pagina = pdf.pages[0]
+    assert not pagina.images
+    assert float(pagina.mediabox.width) == pytest.approx(100 * 72 / 25.4)
+    assert float(pagina.mediabox.height) == pytest.approx(50 * 72 / 25.4)
+    texto = pagina.extract_text()
+    for trecho in (codigo, "Galinha Cortada", f"OP {op_id}", "27/11/2026",
+                   "Bandejas/unidades 12", "Peso líquido 10,000 kg", "ABATEDOURO DE AVES SÃO PEDRO"):
+        assert trecho in texto
+    consulta = cliente.get(f"/embalagem-secundaria/caixas/codigo/{codigo}").json
+    assert consulta["id"] == caixa_id and consulta["ops"] == [op_id] and not consulta["inativa"]
+    outro_codigo = identificador_caixa(outra_id)
+    assert codigo != outro_codigo
+    assert cliente.get(f"/embalagem-secundaria/caixas/codigo/{outro_codigo}").json["inativa"]
+    for bloqueada in (outra_id, sem_peso):
+        assert cliente.post(f"/embalagem-secundaria/caixas/{bloqueada}/etiqueta.pdf", data=dados).status_code == 409
+    assert cliente.get("/embalagem-secundaria/caixas/codigo/W2W-TESTE-100X50").status_code == 404
+    assert cliente.get("/embalagem-secundaria/etiqueta-teste.pdf").status_code == 200
+    assert estado_operacional() == antes
+    with transaction() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""SELECT action, actor FROM label_print_audit_events
+            WHERE entity_type='BOX' AND entity_uuid IN (%s,%s,%s) ORDER BY id""",
+                       (str(caixa_id), str(outra_id), str(sem_peso)))
+        assert [(linha["action"], linha["actor"]) for linha in cursor.fetchall()] == [
+            ("PDF_IMPRESSAO_SOLICITADA", "Operador Etiqueta"),
+            ("PDF_REIMPRESSAO_SOLICITADA", "Operador Etiqueta"),
+        ]
+
+
 def test_113_caixas_sem_pa_resetam_e_novo_ciclo_encerra(ambiente):
     app, transaction = ambiente
     from flask import session

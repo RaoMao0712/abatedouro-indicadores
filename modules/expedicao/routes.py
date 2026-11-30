@@ -5,7 +5,7 @@ from decimal import Decimal
 import secrets
 import uuid
 
-from flask import flash, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from io import BytesIO
 
 from config import EMPRESA_EMITENTE, ESTABELECIMENTO_DOCUMENTO, IDENTIFICACAO_TECNOLOGIA
@@ -94,6 +94,9 @@ from modules.qualidade.liberacoes import (
     saldos_legados_operacionais,
 )
 from modules.label_printing.services import listar_jobs_caixas, solicitar_reimpressao
+from modules.label_printing.pdf_caixa import (
+    consultar_caixa_codigo, gerar_etiqueta_teste, solicitar_pdf_caixa,
+)
 from modules.parceiros.services import (
     PAPEL_CLIENTE, listar_clientes_ativos, listar_parceiros_por_papel,
 )
@@ -1069,6 +1072,43 @@ def register_expedicao_routes(app, integracoes=None):
             flash(str(erro))
         return redirect(url_for("embalagem_secundaria", op_id=op_id, conferencia="1"))
 
+    def resposta_etiqueta_pdf(pdf, nome):
+        resposta = send_file(BytesIO(pdf), mimetype="application/pdf", download_name=nome)
+        resposta.headers["Cache-Control"] = "private, no-store"
+        return resposta
+
+    @app.post("/embalagem-secundaria/caixas/<int:caixa_id>/etiqueta.pdf")
+    @perfil_permitido("pcp", "producao", "gerencia")
+    def pdf_etiqueta_caixa(caixa_id):
+        if not _csrf_estorno_valido():
+            abort(403, "Sessão expirada. Atualize a Embalagem Secundária e tente novamente.")
+        if not 0 < caixa_id <= 2147483647:
+            abort(404)
+        try:
+            codigo, pdf = solicitar_pdf_caixa(
+                caixa_id, usuario=session.get("nome"), perfil=session.get("perfil"),
+            )
+        except LookupError as erro:
+            abort(404, str(erro))
+        except ValueError as erro:
+            abort(409, str(erro))
+        return resposta_etiqueta_pdf(pdf, f"etiqueta-{codigo}.pdf")
+
+    @app.get("/embalagem-secundaria/etiqueta-teste.pdf")
+    @perfil_permitido("pcp", "producao", "gerencia")
+    def pdf_etiqueta_teste():
+        return resposta_etiqueta_pdf(gerar_etiqueta_teste(), "w2w-etiqueta-teste-100x50.pdf")
+
+    @app.get("/embalagem-secundaria/caixas/codigo/<codigo>")
+    @perfil_permitido("pcp", "producao", "gerencia")
+    def consultar_caixa_por_codigo(codigo):
+        try:
+            resposta = jsonify(consultar_caixa_codigo(codigo))
+        except LookupError as erro:
+            abort(404, str(erro))
+        resposta.headers["Cache-Control"] = "private, no-store"
+        return resposta
+
     @app.post("/embalagem-secundaria/<int:op_id>/caixas/<int:caixa_id>/etiqueta/reimprimir")
     @perfil_permitido("pcp", "gerencia")
     def reimprimir_etiqueta_caixa(op_id, caixa_id):
@@ -1076,7 +1116,7 @@ def register_expedicao_routes(app, integracoes=None):
             if not _csrf_estorno_valido():
                 raise PermissionError("Sessão de confirmação expirada. Atualize a página e tente novamente.")
             job_uuid = solicitar_reimpressao(caixa_id, usuario=session.get("nome") or "Usuário",
-                                              justificativa=request.form.get("justificativa"))
+                                              justificativa=request.form.get("justificativa"), op_id=op_id)
             flash(f"Reimpressão solicitada e registrada na fila ({job_uuid[:8]}).")
         except (ValueError, PermissionError) as erro:
             flash(str(erro))
@@ -1103,6 +1143,7 @@ def register_expedicao_routes(app, integracoes=None):
             return redirect(url_for(
                 "embalagem_secundaria", op_id=request.form.get("op_principal") or "",
                 inclusao_erro="1" if inclusao_erro else None,
+                ver_caixas=None if inclusao_erro else "1",
             ))
 
         saldos_pi = buscar_ops_com_saldo_pi()

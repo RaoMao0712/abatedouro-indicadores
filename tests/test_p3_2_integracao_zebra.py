@@ -35,6 +35,8 @@ def ambiente(tmp_path, monkeypatch):
         data_fabricacao TEXT,data_validade TEXT,peso_bruto TEXT,peso_liquido TEXT,peso_tara TEXT,
         quantidade_bandejas TEXT,status TEXT)""")
     conn.execute("CREATE TABLE pa_caixa_composicao(id INTEGER PRIMARY KEY,caixa_id INTEGER,op_id INTEGER,quantidade_bandejas TEXT)")
+    conn.execute("CREATE TABLE ordens_producao(id INTEGER PRIMARY KEY,status TEXT)")
+    conn.execute("INSERT INTO ordens_producao VALUES(161,'Aberta')")
     conn.execute("INSERT INTO pa_caixas VALUES(1,'CX-OFICIAL-001','Galinha Cortada','2026-08-26','2027-08-26','12.500','12.000','0.500','10','Em estoque')")
     conn.execute("INSERT INTO pa_caixa_composicao VALUES(1,1,161,'10')")
     modelo = tmp_path / "ETIQUETA CAIXA.nlbl"; modelo.write_bytes(b"modelo-controlado")
