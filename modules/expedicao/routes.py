@@ -1079,8 +1079,10 @@ def register_expedicao_routes(app, integracoes=None):
         resposta.headers["Cache-Control"] = "private, no-store"
         return resposta
 
+    perfis_etiqueta_pdf = ("pcp", "producao", "gerencia", "expedicao")
+
     @app.post("/embalagem-secundaria/caixas/<int:caixa_id>/etiqueta.pdf")
-    @perfil_permitido("pcp", "producao", "gerencia")
+    @perfil_permitido(*perfis_etiqueta_pdf)
     def pdf_etiqueta_caixa(caixa_id):
         if not _csrf_estorno_valido():
             abort(403, "Sessão expirada. Atualize a Embalagem Secundária e tente novamente.")
@@ -1131,7 +1133,7 @@ def register_expedicao_routes(app, integracoes=None):
         return redirect(url_for("embalagem_secundaria", op_id=op_id, conferencia="1"))
 
     @app.get("/embalagem-secundaria/caixas/<int:caixa_id>/consulta")
-    @perfil_permitido("pcp", "producao", "gerencia")
+    @perfil_permitido("pcp", "producao", "gerencia", "expedicao", "qualidade")
     def consultar_caixa_individual(caixa_id):
         if not 0 < caixa_id <= 2147483647:
             abort(404)
@@ -1154,6 +1156,7 @@ def register_expedicao_routes(app, integracoes=None):
             "embalagem_caixa_consulta.html", caixa=caixa, ops=ops, jobs=jobs,
             identificador=identificador_caixa(caixa_id), csrf_estorno=csrf,
             emitir=emitir, impressao_automatica=habilitada,
+            pode_emitir=session.get("perfil") in (*perfis_etiqueta_pdf, "admin"),
             reimprimir=habilitada and jobs and emitir
             and session.get("perfil") in {"admin", "pcp", "gerencia"},
         ))
@@ -1534,6 +1537,9 @@ def register_expedicao_routes(app, integracoes=None):
             caixas = buscar_caixas_elegiveis_op(
                 expedicao_id, op_id, op_validada=op
             )
+            for caixa in caixas:
+                if (caixa.get("unidade_estoque") or "CAIXA").upper() == "CAIXA":
+                    caixa["consulta_url"] = url_for("consultar_caixa_individual", caixa_id=caixa["id"])
             saldos = buscar_saldos_quantitativos_op(
                 expedicao_id, op_id, op_validada=op
             )

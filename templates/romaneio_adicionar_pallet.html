@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Adicionar pallet ao romaneio{% endblock %}
+{% from "_consulta_caixa.html" import codigo_caixa, carregar_janelas %}
 {% block conteudo %}
+{{ carregar_janelas() }}
 <div class="expedicao-page romaneio-pallet-page">
 <header class="romaneios-header expedicao-module-header"><div><span class="eyebrow">Romaneio {{ expedicao.numero_romaneio }}</span><h2>Adicionar por pallet</h2><p>Localize o pallet, revise elegíveis e confirme a reserva.</p></div><a class="romaneio-btn romaneio-btn-neutral" href="{{ url_for('detalhe_romaneio_expedicao', expedicao_id=expedicao.id) }}">Voltar</a></header>
 {% set expedicao_tab='romaneios' %}{% include '_expedicao_tabs.html' %}
@@ -17,7 +19,7 @@
     <div class="tabela-responsiva"><table><thead><tr><th><input type="checkbox" id="mestre" aria-label="Selecionar todos"></th><th>Posição</th><th>OP</th><th>Produto</th><th>Unidade</th><th>Quantidade</th><th>Situação</th></tr></thead><tbody>
     {% for item in resumo.itens %}<tr>
       <td><input class="item-pallet" type="checkbox" name="caixa_ids" value="{{ item.id }}" data-peso="{{ item.peso_liquido or 0 }}" aria-label="Selecionar posição {{ item.codigo_caixa }}" {% if item.elegivel %}checked{% else %}disabled{% endif %}></td>
-      <td><strong>{{ item.codigo_caixa }}</strong></td><td>{{ item.op_id or 'Sem OP' }}</td><td>{{ item.sku }}</td><td>{{ item.unidade_estoque }}</td>
+      <td>{{ codigo_caixa(item.id, item.codigo_caixa, item.unidade_estoque) }}</td><td>{{ item.op_id or 'Sem OP' }}</td><td>{{ item.sku }}</td><td>{{ item.unidade_estoque }}</td>
       <td>{% if item.unidade_estoque == 'PACOTE' and item.elegivel %}<input class="quantidade-pallet" type="number" min="1" max="{{ item.saldo_elegivel }}" step="1" name="quantidade_pacotes_{{ item.id }}" value="{{ item.quantidade_padrao }}"> pacotes{% else %}{{ item.quantidade_bandejas or 1 }}{% endif %}</td>
       <td>{% if item.elegivel %}<span class="exp-status status-disponivel">Elegível</span>{% else %}<span class="exp-status status-com_restricoes">{{ item.motivo_bloqueio }}</span>{% endif %}</td>
     </tr>{% endfor %}

@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% from "embalagem_etiqueta_acoes.html" import acao_etiqueta_pdf %}
-{% macro consultar_caixa(caixa) %}
-<button type="button" class="botao-dre-exportar" data-floating-url="{{ url_for('consultar_caixa_individual', caixa_id=caixa.id) }}" data-floating-title="Caixa {{ caixa.codigo_caixa }}" aria-haspopup="dialog">{{ caixa.codigo_caixa }}</button>
-{% endmacro %}
+{% from "_consulta_caixa.html" import codigo_caixa, carregar_janelas %}
 {% block conteudo %}
-<script defer src="{{ url_for('static', filename='floating-windows.js') }}"></script>
+{{ carregar_janelas() }}
 <div class="es-page">
 <header class="es-header">
     <h1>Embalagem Secundária</h1>
@@ -440,7 +438,7 @@
                 {% set ultimo_job = etiqueta_jobs[-1] if etiqueta_jobs else none %}
                 <tr {% if caixa.status|upper in ['ESTORNADA','ESTORNADO','CANCELADA','CANCELADO'] %}style="opacity:.62;background:#f4f4f4;"{% endif %}>
                     <td><input type="checkbox" name="caixa_ids[]" value="{{ caixa.id }}" form="form-estorno-lote" data-caixa-selecao data-bandejas="{{ caixa.quantidade_bandejas }}" data-bruto="{{ caixa.peso_bruto }}" data-liquido="{{ caixa.peso_liquido }}" data-codigo="{{ caixa.codigo_caixa }}" {% if not caixa.selecionavel %}disabled{% endif %}></td>
-                    <td>{{ consultar_caixa(caixa) }}</td>
+                    <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td>
                     <td>{{ caixa.peso_bruto|br_numero(3) }} kg</td>
                     <td>{{ caixa.peso_tara|br_numero(3) }} kg</td>
                     <td>{{ caixa.quantidade_bandejas|br_numero }}</td>
@@ -628,7 +626,7 @@
             <tbody>
                 {% for caixa in caixas_pa %}
                 <tr>
-                    <td>{{ consultar_caixa(caixa) }}</td>
+                    <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td>
                     <td>{{ caixa.sku }}</td>
                     <td>{{ caixa.quantidade_bandejas|br_numero }}</td>
                     <td>{{ caixa.peso_liquido|br_numero }}</td>

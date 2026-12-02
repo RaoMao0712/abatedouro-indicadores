@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
+{% from "_consulta_caixa.html" import codigo_caixa, carregar_janelas %}
 {% block conteudo %}
+{{ carregar_janelas() }}
 
 <section class="hero-dashboard expedicao-hero">
     <div>
@@ -157,7 +159,7 @@
             <tbody>
                 {% for caixa in caixas_pa %}
                 <tr>
-                    <td><strong>{{ caixa.codigo_caixa }}</strong></td>
+                    <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td>
                     <td>{{ caixa.sku }}</td>
                     <td>{{ caixa.data_fabricacao or "-" }}</td>
                     <td>{{ caixa.data_validade or "-" }}</td>
@@ -217,7 +219,7 @@
                     <td>{{ mov.criado_em }}</td>
                     <td><span class="badge-expedicao neutro">{{ mov.tipo }}</span></td>
                     <td>{{ mov.numero_romaneio or "-" }}</td>
-                    <td><strong>{{ mov.codigo_caixa }}</strong></td>
+                    <td>{{ codigo_caixa(mov.caixa_id, mov.codigo_caixa, mov.unidade_estoque) }}</td>
                     <td>{% if mov.op_id %}#{{ mov.op_id }}{% else %}-{% endif %}</td>
                     <td>{{ mov.sku }}</td>
                     <td>{{ mov.origem_nome or "-" }}</td>

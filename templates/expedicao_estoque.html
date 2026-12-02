@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% from "_consulta_caixa.html" import codigo_caixa, carregar_janelas %}
 {% block conteudo %}
+{{ carregar_janelas() }}
 <div class="expedicao-page">
     <header class="expedicao-module-header"><div><span class="eyebrow">Expedição</span><h2>Estoque</h2><p>O que temos, em qual condição e onde está.</p></div><button class="romaneio-btn romaneio-btn-primary no-print" data-primary-action type="button" data-abrir-relatorio-estoque>Gerar relatório consolidado</button></header>
     {% set expedicao_tab='estoque' %}{% include '_expedicao_tabs.html' %}
@@ -56,7 +58,7 @@
             <thead><tr><th>Identificação</th><th>SKU</th><th>OP</th><th>Lote/produção</th><th>Validade</th><th>Quantidade</th><th>Peso</th><th>Local/zona</th><th>Condição</th><th>Disponibilidade</th><th></th></tr></thead>
             <tbody>{% for item in itens %}
             <tr>
-                <td><strong>{{ item.codigo_caixa }}</strong></td><td>{{ item.sku }}</td><td>{{ item.op_id or "-" }}</td><td>{{ item.data_fabricacao or "-" }}</td><td>{{ item.data_validade or "-" }}</td>
+                <td>{{ codigo_caixa(item.id, item.codigo_caixa, item.unidade_estoque) }}</td><td>{{ item.sku }}</td><td>{{ item.op_id or "-" }}</td><td>{{ item.data_fabricacao or "-" }}</td><td>{{ item.data_validade or "-" }}</td>
                 <td>{% if item.unidade_estoque == "PACOTE" %}{{ item.quantidade_pacotes|br_numero(0) }} pacotes — {{ item.quantidade_galinhas|br_numero(0) }} galinhas{% else %}{{ item.quantidade_bandejas|br_numero }} bandejas{% endif %}</td><td>{% if item.unidade_estoque == "PACOTE" %}Não aplicável{% else %}{{ item.peso_liquido|br_numero(3) }} kg{% endif %}</td><td>{{ item.local_estoque or "-" }} / {{ item.zona_estoque }}</td><td>{{ item.condicao|replace('_',' ') }}</td><td>{{ item.disponibilidade|replace('_',' ') }}</td>
                 <td>{% if item.condicao == "CONFORME" and item.disponibilidade == "DISPONIVEL" %}<details><summary>Bloquear</summary><form method="POST" action="{{ url_for('bloquear_estoque_expedicao', caixa_id=item.id) }}"><input name="motivo" required placeholder="Motivo"><input name="observacao" placeholder="Observação"><button type="submit">Confirmar</button></form></details>{% endif %}</td>
             </tr>

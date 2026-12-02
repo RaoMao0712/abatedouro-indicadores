@@ -1,0 +1,11 @@
+{% macro codigo_caixa(id, codigo, unidade='CAIXA') %}
+{% if id is defined and id is not none and codigo and (unidade or 'CAIXA')|upper == 'CAIXA' %}
+<button type="button" class="botao-dre-exportar" data-floating-url="{{ url_for('consultar_caixa_individual', caixa_id=id) }}" data-floating-title="Caixa {{ codigo }}" aria-haspopup="dialog">{{ codigo }}</button>
+{% else %}
+{{ codigo }}
+{% endif %}
+{% endmacro %}
+
+{% macro carregar_janelas() %}
+<script defer src="{{ url_for('static', filename='floating-windows.js') }}"></script>
+{% endmacro %}

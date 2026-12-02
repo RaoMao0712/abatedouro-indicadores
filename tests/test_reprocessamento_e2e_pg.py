@@ -141,13 +141,22 @@ def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
     assert cliente.get(consulta).status_code == 302
     assert cliente.post(rota, data=dados).status_code == 302
     with cliente.session_transaction() as sessao:
-        sessao.update(usuario_id=1, nome="Operador Etiqueta", perfil="expedicao",
+        sessao.update(usuario_id=1, nome="Operador Etiqueta", perfil="compras",
                       estorno_embalagem_csrf="etiqueta-e2e")
     assert cliente.post(rota, data=dados).status_code == 302
     assert cliente.get(consulta).status_code == 302
     with cliente.session_transaction() as sessao:
-        sessao["perfil"] = "producao"
+        sessao["perfil"] = "qualidade"
+    leitura = cliente.get(consulta)
+    assert leitura.status_code == 200 and f'action="{rota}"' not in leitura.get_data(as_text=True)
+    assert cliente.post(rota, data=dados).status_code == 302
+    with cliente.session_transaction() as sessao:
+        sessao["perfil"] = "expedicao"
     assert cliente.post(rota).status_code == 403
+    detalhes_expedicao = cliente.get(consulta)
+    assert detalhes_expedicao.status_code == 200 and f'action="{rota}"' in detalhes_expedicao.get_data(as_text=True)
+    with cliente.session_transaction() as sessao:
+        sessao["perfil"] = "producao"
     conferencia = cliente.get(f"/embalagem-secundaria?op_id={op_id}&ver_caixas=1")
     assert conferencia.status_code == 200
     assert f'action="{rota}"' in conferencia.get_data(as_text=True)

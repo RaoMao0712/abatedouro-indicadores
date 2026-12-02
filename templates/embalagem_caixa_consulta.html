@@ -14,7 +14,8 @@
     <div><dt>Operador</dt><dd>{{ caixa.formado_por or caixa.usuario_pesagem or caixa.usuario or '—' }}</dd></div>
 </dl>
 <h3>Etiqueta</h3>
-{% if emitir %}{{ acao_etiqueta_pdf(caixa, csrf_estorno) }}
+{% if not pode_emitir %}<p class="obs">Seu perfil tem acesso à consulta da etiqueta.</p>
+{% elif emitir %}{{ acao_etiqueta_pdf(caixa, csrf_estorno) }}
 {% else %}<p class="obs">Emissão indisponível para esta caixa.</p>{% endif %}
 {% if jobs %}
 <details>

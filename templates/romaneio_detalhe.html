@@ -1,5 +1,8 @@
 {% extends "base.html" %}
+{% from "_consulta_caixa.html" import codigo_caixa, carregar_janelas %}
 {% block conteudo %}
+{{ carregar_janelas() }}
+<template id="consulta-caixa-romaneio">{{ codigo_caixa(0, "Caixa") }}</template>
 {% set is_mz = expedicao.tipo_movimentacao == "HISTORICO_MARCO_ZERO" %}
 {% set is_venda = expedicao.tipo_saida == "VENDA_DIRETA" %}
 {% set status_classe = "concluido" if expedicao.status == "Concluído" else expedicao.status|lower %}
@@ -194,7 +197,7 @@
                             {% for caixa in estoque_sem_op %}
                             <tr>
                                 <td><input type="checkbox" name="caixa_ids" value="{{ caixa.id }}"></td>
-                                <td><strong>{{ caixa.codigo_caixa }}</strong></td><td>{{ caixa.sku }}</td><td>{{ caixa.apresentacao or "-" }}</td>
+                                <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td><td>{{ caixa.sku }}</td><td>{{ caixa.apresentacao or "-" }}</td>
                                 <td title="{{ caixa.observacoes or '' }}">{{ "Retrabalho" if caixa.origem == "Retrabalho" else "Sem OP" }}</td>
                                 <td>{{ caixa.data_validade or "-" }}</td>
                                 <td>{% if caixa.unidade_estoque == "PACOTE" %}<input type="number" min="1" step="1" max="{{ caixa.quantidade_pacotes - (caixa.quantidade_pacotes_reservados or 0) }}" name="quantidade_pacotes_{{ caixa.id }}" value="{{ caixa.quantidade_pacotes - (caixa.quantidade_pacotes_reservados or 0) }}">{% else %}{{ caixa.quantidade_bandejas|br_numero }} bandejas{% endif %}</td>
@@ -225,7 +228,7 @@
                         {% for caixa in caixas_disponiveis %}
                         <tr>
                             <td><input type="checkbox" name="caixa_ids" value="{{ caixa.id }}"></td>
-                            <td><strong>{{ caixa.codigo_caixa }}</strong></td><td>{{ caixa.sku }}</td><td>{{ caixa.apresentacao or "Caixa" }}</td><td>{{ caixa.op_id or "-" }}</td><td>{{ caixa.data_fabricacao or "-" }}</td><td>{{ caixa.data_validade or "-" }}</td>
+                            <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td><td>{{ caixa.sku }}</td><td>{{ caixa.apresentacao or "Caixa" }}</td><td>{{ caixa.op_id or "-" }}</td><td>{{ caixa.data_fabricacao or "-" }}</td><td>{{ caixa.data_validade or "-" }}</td>
                             <td>{% if caixa.unidade_estoque == "PACOTE" %}<input type="number" min="1" step="1" max="{{ caixa.quantidade_pacotes - (caixa.quantidade_pacotes_reservados or 0) }}" name="quantidade_pacotes_{{ caixa.id }}" value="{{ caixa.quantidade_pacotes - (caixa.quantidade_pacotes_reservados or 0) }}">{% else %}{{ caixa.quantidade_bandejas|br_numero }} bandejas{% endif %}</td>
                             <td>{% if caixa.unidade_estoque == "PACOTE" %}{{ caixa.quantidade_galinhas|br_numero(0) }}{% else %}Não aplicável{% endif %}</td>
                             <td>{% if caixa.unidade_estoque == "PACOTE" %}Não aplicável{% else %}{{ caixa.peso_liquido|br_numero(3) }} kg{% endif %}</td><td>{{ caixa.condicao|replace('_', ' ') }}</td>
@@ -266,7 +269,7 @@
                     <tbody>
                     {% for item in itens %}
                     <tr>
-                        <td>{{ item.codigo_caixa or ("Inventário legado" if item.origem_tipo == "INVENTARIO_LEGADO_AGREGADO" else "Total declarado") }}{% if item.origem_selecao == 'PALLET' %}<small style="display:block">Selecionado via pallet {{ item.pallet_origem_codigo or item.pallet_origem_id }}</small>{% endif %}</td><td>{{ item.sku }}</td><td>{{ item.apresentacao or ("Caixa" if item.sku == "Galinha Cortada" else "-") }}</td><td title="{{ item.observacoes_caixa or '' }}">{% if item.op_id %}OP {{ item.op_id }}{% elif item.origem_caixa == "Retrabalho" %}Retrabalho{% else %}{{ item.op_id or "Não identificada" }}{% endif %}</td>
+                        <td>{{ codigo_caixa(item.caixa_id, item.codigo_caixa, item.unidade_caixa) if item.codigo_caixa else ("Inventário legado" if item.origem_tipo == "INVENTARIO_LEGADO_AGREGADO" else "Total declarado") }}{% if item.origem_selecao == 'PALLET' %}<small style="display:block">Selecionado via pallet {{ item.pallet_origem_codigo or item.pallet_origem_id }}</small>{% endif %}</td><td>{{ item.sku }}</td><td>{{ item.apresentacao or ("Caixa" if item.sku == "Galinha Cortada" else "-") }}</td><td title="{{ item.observacoes_caixa or '' }}">{% if item.op_id %}OP {{ item.op_id }}{% elif item.origem_caixa == "Retrabalho" %}Retrabalho{% else %}{{ item.op_id or "Não identificada" }}{% endif %}</td>
                         <td>{% if item.origem_tipo == "INVENTARIO_LEGADO_AGREGADO" %}{{ item.quantidade_caixas }} caixas / {{ item.quantidade_bandejas }} bandejas{% elif item.unidade_estoque == "PACOTE" %}{{ item.quantidade_pacotes|br_numero(0) }} pacotes{% else %}{{ item.quantidade_unidades|br_numero }}{% endif %}</td>
                         <td>{% if item.unidade_estoque == "PACOTE" %}{{ item.quantidade_galinhas|br_numero(0) }}{% else %}Não aplicável{% endif %}</td>
                         <td>{% if item.unidade_estoque == "PACOTE" %}Não aplicável{% else %}{{ item.quantidade_kg|br_numero(3) }} kg{% endif %}</td>
@@ -621,7 +624,17 @@
                 });
                 choose.appendChild(checkbox);
                 row.appendChild(choose);
-                cell(row, caixa.codigo_caixa);
+                const codeCell = row.insertCell();
+                if (caixa.consulta_url && caixa.codigo_caixa) {
+                    const template = document.getElementById("consulta-caixa-romaneio");
+                    const consulta = template.content.querySelector("button").cloneNode(true);
+                    consulta.dataset.floatingUrl = caixa.consulta_url;
+                    consulta.dataset.floatingTitle = "Caixa " + caixa.codigo_caixa;
+                    consulta.textContent = caixa.codigo_caixa;
+                    codeCell.appendChild(consulta);
+                } else {
+                    codeCell.textContent = caixa.codigo_caixa || "-";
+                }
                 cell(row, caixa.sku);
                 cell(row, caixa.apresentacao || "Caixa");
                 cell(row, displayWeight(caixa.peso_bruto_canonico));

@@ -2297,6 +2297,7 @@ def buscar_itens_expedicao(expedicao_id):
     SELECT
         i.*,
         cx.codigo_caixa,
+        cx.unidade_estoque AS unidade_caixa,
         cx.data_fabricacao,
         cx.data_validade,
         cx.peso_bruto,
@@ -2469,6 +2470,7 @@ def montar_contexto_estoque_produtos():
         SELECT
             mov.*,
             cx.codigo_caixa,
+            cx.unidade_estoque,
             cx.sku,
             MIN(comp.op_id) AS op_id,
             origem.nome AS origem_nome,
@@ -2491,6 +2493,7 @@ def montar_contexto_estoque_produtos():
             mov.criado_em,
             mov.fonte,
             cx.codigo_caixa,
+            cx.unidade_estoque,
             cx.sku,
             origem.nome,
             destino.nome,
