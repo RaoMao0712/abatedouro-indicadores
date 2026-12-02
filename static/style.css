@@ -9801,37 +9801,46 @@ dialog.modal-correcao-op::backdrop {
     font-size: 30px;
 }
 
-dialog.floating-window {
+.floating-window-layer {
     position: fixed;
-    inset: auto;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 200;
+}
+
+dialog.floating-window {
+    position: absolute;
+    inset: 8px auto auto 8px;
     margin: 0;
     box-sizing: border-box;
-    width: min(520px, calc(100vw - 24px));
-    max-height: min(600px, 78dvh);
+    width: min(520px, calc(100% - 24px));
+    max-height: min(600px, 78dvh, calc(100% - 16px));
     overflow: hidden;
     color: inherit;
+    pointer-events: auto;
 }
 
 .floating-window[open] { display: flex; flex-direction: column; }
 .floating-window[data-front] { outline: 2px solid #64748b; }
-.floating-window .modal-correcao-cabecalho { cursor: grab; touch-action: none; user-select: none; }
+.floating-window .modal-correcao-cabecalho { flex: none; cursor: grab; touch-action: none; user-select: none; }
 .floating-window h2 { margin: 0; overflow-wrap: anywhere; }
 .floating-window-controls { display: flex; flex: none; }
 .floating-window-controls button { cursor: pointer; line-height: 1; }
-.floating-window-body { min-height: 0; overflow: auto; margin-top: 16px; }
+.floating-window-body { min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: 16px; }
 .floating-window-dock {
-    position: fixed;
+    position: absolute;
     inset: auto 12px 12px 12px;
     display: flex;
     flex-wrap: wrap;
     justify-content: end;
     gap: 8px;
     pointer-events: none;
-    z-index: 200;
 }
 .floating-window-dock button { pointer-events: auto; max-width: 100%; overflow-wrap: anywhere; }
 .caixa-consulta-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.caixa-consulta-dados dt { font-weight: 700; }
+.caixa-consulta-dados dt { font-weight: 700; overflow-wrap: anywhere; }
 .caixa-consulta-dados dd { margin: 0; overflow-wrap: anywhere; }
 .floating-window-body details { margin-top: 12px; }
 .floating-window-body [role="status"]:empty { display: none; }

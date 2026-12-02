@@ -1,11 +1,31 @@
 (() => {
     const windows = new Map();
+    const layer = document.createElement('div');
+    layer.className = 'floating-window-layer';
     const dock = document.createElement('div');
     dock.className = 'floating-window-dock';
     dock.setAttribute('role', 'group');
     dock.setAttribute('aria-label', 'Janelas minimizadas');
-    document.body.append(dock);
+    layer.append(dock);
+    document.body.append(layer);
     let sequence = 0;
+    const viewport = window.visualViewport;
+    const margin = 8;
+    const step = 24;
+
+    function updateViewport() {
+        const root = document.documentElement;
+        layer.style.left = `${viewport?.offsetLeft ?? 0}px`;
+        layer.style.top = `${viewport?.offsetTop ?? 0}px`;
+        layer.style.width = `${viewport?.width ?? root.clientWidth}px`;
+        layer.style.height = `${viewport?.height ?? root.clientHeight}px`;
+        windows.forEach(entry => entry.layout());
+    }
+
+    window.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    updateViewport();
 
     function button(text, label, className) {
         const control = document.createElement('button');
@@ -20,9 +40,10 @@
         const layers = [...windows.values()].map(entry => entry.dialog);
         layers.sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
         layers.filter(layer => layer !== dialog).concat(dialog).forEach((layer, index) => {
-            layer.style.zIndex = 70 + index;
+            layer.style.zIndex = index;
             layer.toggleAttribute('data-front', layer === dialog);
         });
+        dock.style.zIndex = layers.length;
     }
 
     function highlightTopWindow() {
@@ -32,20 +53,31 @@
         return next;
     }
 
-    function position(dialog, x, y) {
-        dialog.style.left = `${Math.max(8, Math.min(x, document.documentElement.clientWidth - dialog.offsetWidth - 8))}px`;
-        dialog.style.top = `${Math.max(8, Math.min(y, window.innerHeight - dialog.offsetHeight - 8))}px`;
+    function position(dialog, x, y, slot = 0) {
+        const maxX = layer.clientWidth - dialog.offsetWidth - margin;
+        const maxY = layer.clientHeight - dialog.offsetHeight - margin;
+        const offset = slot % 9;
+        const stagger = offset <= 4 ? offset : 4 - offset;
+        function cascade(limit) {
+            const center = (margin + limit) / 2;
+            return center + stagger * Math.min(step, Math.max(0, (limit - center) / 4));
+        }
+        dialog.style.left = `${Math.max(margin, Math.min(x ?? cascade(maxX), maxX))}px`;
+        dialog.style.top = `${Math.max(margin, Math.min(y ?? cascade(maxY), maxY))}px`;
     }
 
-    function enableDrag(header, dialog) {
+    function enableDrag(header, dialog, move) {
         let drag;
         header.addEventListener('pointerdown', event => {
             if (event.target.closest('button') || event.button !== 0 || drag) return;
-            drag = {id: event.pointerId, x: event.clientX - dialog.offsetLeft, y: event.clientY - dialog.offsetTop};
+            const bounds = dialog.getBoundingClientRect();
+            drag = {id: event.pointerId, x: event.clientX - bounds.left, y: event.clientY - bounds.top};
             header.setPointerCapture(drag.id);
         });
         header.addEventListener('pointermove', event => {
-            if (drag?.id === event.pointerId) position(dialog, event.clientX - drag.x, event.clientY - drag.y);
+            if (drag?.id !== event.pointerId) return;
+            const bounds = layer.getBoundingClientRect();
+            move(event.clientX - drag.x - bounds.left, event.clientY - drag.y - bounds.top);
         });
         header.addEventListener('lostpointercapture', () => { drag = undefined; });
     }
@@ -81,16 +113,22 @@
         controls.append(minimize, close);
         header.append(heading, controls);
         dialog.append(header, body);
-        document.body.append(dialog);
+        layer.append(dialog);
+        const occupied = new Set([...windows.values()].map(entry => entry.slot));
+        let slot = 0;
+        while (occupied.has(slot)) slot++;
 
         const abort = new AbortController();
         let origin = trigger;
         let loaded = false;
         let loading = false;
-        function reclamp() {
-            if (dialog.open) position(dialog, dialog.offsetLeft, dialog.offsetTop);
+        let moved = false;
+        function layout() {
+            if (!dialog.open) return;
+            if (moved) position(dialog, dialog.offsetLeft, dialog.offsetTop);
+            else position(dialog, undefined, undefined, slot);
         }
-        const resize = new ResizeObserver(reclamp);
+        const resize = new ResizeObserver(layout);
         resize.observe(dialog);
 
         async function load(message = '') {
@@ -143,18 +181,18 @@
         function show(source) {
             origin = source;
             restore.remove();
-            if (!dialog.open) dialog.show();
+            // Set the non-modal open state before positioning, then focus without scrolling.
+            dialog.open = true;
             raise(dialog);
-            reclamp();
-            dialog.focus({preventScroll: true});
             if (!loaded) load();
+            layout();
+            dialog.focus({preventScroll: true});
         }
 
         function dismiss() {
             const restoreFocus = dialog.contains(document.activeElement);
             abort.abort();
             resize.disconnect();
-            window.removeEventListener('resize', reclamp);
             dialog.remove();
             restore.remove();
             windows.delete(url);
@@ -162,11 +200,16 @@
             if (restoreFocus) (next || origin).focus({preventScroll: true});
         }
 
-        windows.set(url, {dialog, restore: show});
+        windows.set(url, {dialog, slot, layout, restore: show});
         close.addEventListener('click', dismiss);
         dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+        dialog.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            event.preventDefault();
+            dismiss();
+        });
         minimize.addEventListener('click', () => {
-            dialog.close();
+            dialog.open = false;
             dialog.removeAttribute('data-front');
             highlightTopWindow();
             dock.append(restore);
@@ -175,11 +218,11 @@
         restore.addEventListener('click', () => show(origin));
         dialog.addEventListener('pointerdown', () => raise(dialog));
         dialog.addEventListener('focusin', () => raise(dialog));
-        window.addEventListener('resize', reclamp);
-        enableDrag(header, dialog);
+        enableDrag(header, dialog, (x, y) => {
+            moved = true;
+            position(dialog, x, y);
+        });
         show(trigger);
-        const offset = ((sequence - 1) % 9) * 24;
-        position(dialog, 24 + offset, 72 + offset);
     }
 
     document.addEventListener('click', event => {
