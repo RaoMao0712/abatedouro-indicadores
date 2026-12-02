@@ -1,0 +1,8 @@
+{% macro acao_etiqueta_pdf(caixa, csrf) %}
+{% if (caixa.unidade_estoque or 'CAIXA')|upper == 'CAIXA' and caixa.status|upper not in ['ESTORNADA','ESTORNADO','CANCELADA','CANCELADO','INVALIDADA','INVALIDADO'] %}
+<form method="post" action="{{ url_for('pdf_etiqueta_caixa', caixa_id=caixa.id) }}" target="_blank" rel="noopener">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button type="submit" class="botao-dre-exportar" aria-label="Imprimir ou reimprimir etiqueta PDF da caixa {{ caixa.codigo_caixa }}">Imprimir / reimprimir PDF</button>
+</form>
+{% endif %}
+{% endmacro %}

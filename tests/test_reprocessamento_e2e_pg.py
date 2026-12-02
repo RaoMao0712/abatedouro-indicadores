@@ -136,19 +136,31 @@ def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
     antes = estado_operacional()
     cliente = app.test_client()
     rota = f"/embalagem-secundaria/caixas/{caixa_id}/etiqueta.pdf"
+    consulta = f"/embalagem-secundaria/caixas/{caixa_id}/consulta"
     dados = {"csrf_token": "etiqueta-e2e"}
+    assert cliente.get(consulta).status_code == 302
     assert cliente.post(rota, data=dados).status_code == 302
     with cliente.session_transaction() as sessao:
         sessao.update(usuario_id=1, nome="Operador Etiqueta", perfil="expedicao",
                       estorno_embalagem_csrf="etiqueta-e2e")
     assert cliente.post(rota, data=dados).status_code == 302
+    assert cliente.get(consulta).status_code == 302
     with cliente.session_transaction() as sessao:
         sessao["perfil"] = "producao"
     assert cliente.post(rota).status_code == 403
     conferencia = cliente.get(f"/embalagem-secundaria?op_id={op_id}&ver_caixas=1")
     assert conferencia.status_code == 200
     assert f'action="{rota}"' in conferencia.get_data(as_text=True)
+    assert f'data-floating-url="{consulta}"' in conferencia.get_data(as_text=True)
     codigo = identificador_caixa(caixa_id)
+    detalhes = cliente.get(consulta)
+    assert detalhes.status_code == 200 and detalhes.headers["X-Floating-Content"] == "1"
+    assert "no-store" in detalhes.headers["Cache-Control"]
+    html = detalhes.get_data(as_text=True)
+    assert codigo in html and "Galinha Cortada" in html and f'action="{rota}"' in html
+    estornada = cliente.get(f"/embalagem-secundaria/caixas/{outra_id}/consulta")
+    assert estornada.status_code == 200 and "Emissão indisponível" in estornada.get_data(as_text=True)
+    assert cliente.get("/embalagem-secundaria/caixas/2147483648/consulta").status_code == 404
     inicial = cliente.post(rota, data=dados)
     assert inicial.status_code == 200 and inicial.mimetype == "application/pdf"
     assert "no-store" in inicial.headers["Cache-Control"]

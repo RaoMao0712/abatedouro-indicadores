@@ -9,7 +9,7 @@ from flask import abort, flash, jsonify, redirect, render_template, request, sen
 from io import BytesIO
 
 from config import EMPRESA_EMITENTE, ESTABELECIMENTO_DOCUMENTO, IDENTIFICACAO_TECNOLOGIA
-from database import conectar, q
+from database import conectar, q, transaction
 from modules.auth.decorators import perfil_permitido
 from modules.producao.services import buscar_op_por_id
 from modules.producao.skus_legados import SKU_GALINHA_INTEIRA, validar_sku_operacional
@@ -93,9 +93,11 @@ from modules.qualidade.liberacoes import (
     remover_reserva_operacional, reservar_operacional,
     saldos_legados_operacionais,
 )
-from modules.label_printing.services import listar_jobs_caixas, solicitar_reimpressao
+from modules.label_printing.services import (
+    buscar_caixa_etiqueta_cursor, caixa_etiqueta_inativa, listar_jobs_caixas, solicitar_reimpressao,
+)
 from modules.label_printing.pdf_caixa import (
-    consultar_caixa_codigo, gerar_etiqueta_teste, solicitar_pdf_caixa,
+    consultar_caixa_codigo, gerar_etiqueta_teste, identificador_caixa, solicitar_pdf_caixa,
 )
 from modules.parceiros.services import (
     PAPEL_CLIENTE, listar_clientes_ativos, listar_parceiros_por_papel,
@@ -1112,15 +1114,52 @@ def register_expedicao_routes(app, integracoes=None):
     @app.post("/embalagem-secundaria/<int:op_id>/caixas/<int:caixa_id>/etiqueta/reimprimir")
     @perfil_permitido("pcp", "gerencia")
     def reimprimir_etiqueta_caixa(op_id, caixa_id):
+        resposta_json = request.accept_mimetypes.best == "application/json"
         try:
             if not _csrf_estorno_valido():
                 raise PermissionError("Sessão de confirmação expirada. Atualize a página e tente novamente.")
             job_uuid = solicitar_reimpressao(caixa_id, usuario=session.get("nome") or "Usuário",
                                               justificativa=request.form.get("justificativa"), op_id=op_id)
-            flash(f"Reimpressão solicitada e registrada na fila ({job_uuid[:8]}).")
+            mensagem = f"Reimpressão solicitada e registrada na fila ({job_uuid[:8]})."
         except (ValueError, PermissionError) as erro:
-            flash(str(erro))
+            if resposta_json:
+                return jsonify(mensagem=str(erro)), 403 if isinstance(erro, PermissionError) else 409
+            mensagem = str(erro)
+        if resposta_json:
+            return jsonify(mensagem=mensagem)
+        flash(mensagem)
         return redirect(url_for("embalagem_secundaria", op_id=op_id, conferencia="1"))
+
+    @app.get("/embalagem-secundaria/caixas/<int:caixa_id>/consulta")
+    @perfil_permitido("pcp", "producao", "gerencia")
+    def consultar_caixa_individual(caixa_id):
+        if not 0 < caixa_id <= 2147483647:
+            abort(404)
+        try:
+            with transaction() as conn:
+                caixa, ops = buscar_caixa_etiqueta_cursor(conn.cursor(), caixa_id)
+                inativa = caixa_etiqueta_inativa(caixa, ops)
+                caixa = dict(caixa)
+        except LookupError:
+            abort(404)
+        jobs = listar_jobs_caixas([caixa_id]).get(caixa_id, [])
+        habilitada = bool(app.config.get("LABEL_PRINTING_ENABLED", False))
+        csrf = session.get("estorno_embalagem_csrf")
+        if not csrf:
+            csrf = secrets.token_urlsafe(32)
+            session["estorno_embalagem_csrf"] = csrf
+        caixa_fisica = (caixa.get("unidade_estoque") or "CAIXA").upper() == "CAIXA"
+        emitir = bool(not inativa and caixa_fisica and ops and all(op["status"] for op in ops))
+        resposta = app.make_response(render_template(
+            "embalagem_caixa_consulta.html", caixa=caixa, ops=ops, jobs=jobs,
+            identificador=identificador_caixa(caixa_id), csrf_estorno=csrf,
+            emitir=emitir, impressao_automatica=habilitada,
+            reimprimir=habilitada and jobs and emitir
+            and session.get("perfil") in {"admin", "pcp", "gerencia"},
+        ))
+        resposta.headers["Cache-Control"] = "private, no-store"
+        resposta.headers["X-Floating-Content"] = "1"
+        return resposta
 
 
     @app.route("/embalagem-secundaria", methods=["GET", "POST"])

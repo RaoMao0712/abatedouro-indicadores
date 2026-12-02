@@ -9770,7 +9770,8 @@ small {
 .ep-history-list pre{max-height:180px;overflow:auto;padding:8px;border-radius:6px;background:#f5f7f6;color:#41534d;font-size:.62rem;white-space:pre-wrap}
 @media(max-width:1050px){.ep-filters{grid-template-columns:repeat(3,minmax(120px,1fr))}.ep-kpis,.ep-data-grid{grid-template-columns:repeat(2,1fr)}.ep-split{grid-template-columns:1fr}}
 @media(max-width:680px){.ep-header{display:grid;align-items:start}.ep-actions{display:grid}.ep-actions .ep-btn{width:100%!important}.ep-kpis,.ep-filters,.ep-data-grid,.ep-form-grid{grid-template-columns:1fr}.ep-span-2,.ep-span-all{grid-column:auto}.ep-form-actions{display:grid}.ep-form-actions .ep-btn{width:100%!important}}
-dialog.modal-correcao-op {
+dialog.modal-correcao-op,
+dialog.floating-window {
     width: min(760px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     overflow: auto;
@@ -9798,6 +9799,45 @@ dialog.modal-correcao-op::backdrop {
     background: transparent;
     color: #475569;
     font-size: 30px;
+}
+
+dialog.floating-window {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    width: min(520px, calc(100vw - 24px));
+    max-height: min(600px, 78dvh);
+    overflow: hidden;
+    color: inherit;
+}
+
+.floating-window[open] { display: flex; flex-direction: column; }
+.floating-window[data-front] { outline: 2px solid #64748b; }
+.floating-window .modal-correcao-cabecalho { cursor: grab; touch-action: none; user-select: none; }
+.floating-window h2 { margin: 0; overflow-wrap: anywhere; }
+.floating-window-controls { display: flex; flex: none; }
+.floating-window-controls button { cursor: pointer; line-height: 1; }
+.floating-window-body { min-height: 0; overflow: auto; margin-top: 16px; }
+.floating-window-dock {
+    position: fixed;
+    inset: auto 12px 12px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 200;
+}
+.floating-window-dock button { pointer-events: auto; max-width: 100%; overflow-wrap: anywhere; }
+.caixa-consulta-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.caixa-consulta-dados dt { font-weight: 700; }
+.caixa-consulta-dados dd { margin: 0; overflow-wrap: anywhere; }
+.floating-window-body details { margin-top: 12px; }
+.floating-window-body [role="status"]:empty { display: none; }
+
+@media (max-width: 640px) {
+    dialog.floating-window { padding: 16px; }
 }
 
 .alerta-correcao {

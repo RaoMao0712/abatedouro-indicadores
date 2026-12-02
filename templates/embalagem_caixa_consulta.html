@@ -1,0 +1,37 @@
+{% from "embalagem_etiqueta_acoes.html" import acao_etiqueta_pdf %}
+<dl class="caixa-consulta-dados">
+    <div><dt>Produto</dt><dd>{{ caixa.sku or '—' }}</dd></div>
+    <div><dt>Situação</dt><dd>{{ caixa.status or '—' }}</dd></div>
+    <div><dt>Bandejas / unidades</dt><dd>{{ caixa.quantidade_bandejas|br_numero }}</dd></div>
+    <div><dt>Peso líquido</dt><dd>{{ caixa.peso_liquido|br_numero(3) }} kg</dd></div>
+    <div><dt>Peso bruto</dt><dd>{{ caixa.peso_bruto|br_numero(3) }} kg</dd></div>
+    <div><dt>Tara</dt><dd>{{ caixa.peso_tara|br_numero(3) }} kg</dd></div>
+    <div><dt>Fabricação</dt><dd>{{ caixa.data_fabricacao or '—' }}</dd></div>
+    <div><dt>Validade</dt><dd>{{ caixa.data_validade or '—' }}</dd></div>
+    <div><dt>OPs de origem</dt><dd>{{ ops|map(attribute='op_id')|join(', ') or '—' }}</dd></div>
+    <div><dt>Identificador da etiqueta</dt><dd>{{ identificador }}</dd></div>
+    <div><dt>Lançamento</dt><dd>{{ caixa.criado_em or '—' }}</dd></div>
+    <div><dt>Operador</dt><dd>{{ caixa.formado_por or caixa.usuario_pesagem or caixa.usuario or '—' }}</dd></div>
+</dl>
+<h3>Etiqueta</h3>
+{% if emitir %}{{ acao_etiqueta_pdf(caixa, csrf_estorno) }}
+{% else %}<p class="obs">Emissão indisponível para esta caixa.</p>{% endif %}
+{% if jobs %}
+<details>
+    <summary>Histórico da fila ({{ jobs|length }})</summary>
+    <ul>{% for job in jobs|reverse %}
+        <li>G{{ job.generation }} · {{ job.state|replace('_', ' ') }} · {{ job.created_at }}{% if job.box_reversed %} · caixa estornada{% endif %}</li>
+    {% endfor %}</ul>
+</details>
+{% elif impressao_automatica %}<p class="obs">Sem registros na fila de impressão.</p>
+{% endif %}
+{% if reimprimir %}
+<details>
+    <summary>Reimprimir pela fila</summary>
+    <form method="post" action="{{ url_for('reimprimir_etiqueta_caixa', op_id=ops[0].op_id, caixa_id=caixa.id) }}" data-floating-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_estorno }}">
+        <label>Justificativa <textarea name="justificativa" minlength="10" required></textarea></label>
+        <button type="submit" class="botao-dre-exportar">Solicitar reimpressão</button>
+    </form>
+</details>
+{% endif %}
