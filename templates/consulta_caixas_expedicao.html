@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_consulta_caixa.html" import carregar_janelas %}
+{% block conteudo %}
+{{ carregar_janelas() }}
+<div class="expedicao-page">
+    <header class="expedicao-module-header"><h2>Expedição</h2></header>
+    {% include '_expedicao_tabs.html' %}
+    {% include '_consulta_caixas.html' %}
+</div>
+{% endblock %}

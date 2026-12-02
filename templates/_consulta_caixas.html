@@ -1,0 +1,19 @@
+{% set filtros_caixas = filtros_caixas|default({}) %}
+<section class="card romaneio-secao consulta-caixas" aria-labelledby="consulta-caixas-titulo" data-consulta-caixas>
+    <div class="romaneio-secao-titulo"><h3 id="consulta-caixas-titulo">Consultar caixas</h3></div>
+    <form method="get" action="{{ url_for('consulta_caixas_expedicao') }}" class="expedicao-filtro-form romaneio-filtros">
+        <input type="hidden" name="pesquisar" value="1">
+        <label>Data inicial<input type="date" name="data_inicial" value="{{ filtros_caixas.data_inicial }}"></label>
+        <label>Data final<input type="date" name="data_final" value="{{ filtros_caixas.data_final }}"></label>
+        <label>Pallet<input name="pallet" value="{{ filtros_caixas.pallet }}" placeholder="Código do pallet" maxlength="100"></label>
+        <label>Número da OP<input name="numero_op" value="{{ filtros_caixas.numero_op }}" inputmode="numeric" maxlength="10"></label>
+        <label>Número da caixa<input name="numero_caixa" value="{{ filtros_caixas.numero_caixa }}" placeholder="Digite ou escaneie" maxlength="150" autocomplete="off"></label>
+        <div class="consulta-caixas-acoes">
+            <button type="submit" class="romaneio-btn romaneio-btn-filter">Pesquisar</button>
+            <a href="{{ url_for('consulta_caixas_expedicao') }}" class="romaneio-btn romaneio-btn-secondary" data-limpar-caixas>Limpar filtros</a>
+        </div>
+    </form>
+    <p role="status" class="obs" data-status-caixas></p>
+    <div data-resultados-caixas>{% include '_consulta_caixas_resultados.html' %}</div>
+</section>
+<script defer src="{{ url_for('static', filename='consulta-caixas.js') }}"></script>

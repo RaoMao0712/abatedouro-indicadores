@@ -103,6 +103,80 @@ def semear_caixa_cortada(cursor, op_id, codigo, bandejas):
     return caixa_id
 
 
+def test_consulta_parametrizada_de_caixas(ambiente):
+    from modules.expedicao.palletizacao import criar_pallet
+    from modules.label_printing.pdf_caixa import identificador_caixa
+
+    app, transaction = ambiente
+    op = criar_op_pg(transaction, "Galinha Cortada", 300, "Consulta PA")
+    op_extra = criar_op_pg(transaction, "Galinha Cortada", 24, "Segunda OP da caixa")
+    pallet = criar_pallet(usuario="Teste", idempotency_key="consulta-caixas-e2e")
+    with transaction() as conn:
+        cursor = conn.cursor()
+        ids = [semear_caixa_cortada(cursor, op, f"CX-CONSULTA-{num:02}", 12) for num in range(28)]
+        alvo = ids[0]
+        cursor.execute("UPDATE pa_caixas SET data_fabricacao='2026-11-26' WHERE id=%s", (ids[1],))
+        cursor.execute("UPDATE pa_caixas SET data_fabricacao='2026-11-28' WHERE id=%s", (ids[2],))
+        cursor.execute("UPDATE pa_caixas SET status='Estornada' WHERE id=%s", (alvo,))
+        cursor.execute("INSERT INTO pa_caixa_composicao (caixa_id,op_id,quantidade_bandejas) VALUES (%s,%s,2)",
+                       (alvo, op_extra))
+        cursor.execute("""INSERT INTO pallet_caixas_atuais (pallet_id,caixa_id,adicionado_por,evento_origem_id)
+            SELECT %s,%s,'Teste',id FROM pallet_caixa_eventos WHERE pallet_id=%s""",
+                       (pallet["id"], alvo, pallet["id"]))
+        pacote = semear_caixa_cortada(cursor, op, "POSICAO-QUANTITATIVA", 12)
+        cursor.execute("UPDATE pa_caixas SET unidade_estoque='PACOTE' WHERE id=%s", (pacote,))
+
+    cliente = app.test_client()
+    url = "/expedicao/consultar-caixas"
+    assert cliente.get(url).status_code == 302
+    with cliente.session_transaction() as sessao:
+        sessao.update(usuario_id=1, nome="Expedição", perfil="expedicao")
+    inicio = cliente.get("/expedicao")
+    html_inicial = inicio.get_data(as_text=True)
+    assert inicio.status_code == 200 and "Consultar caixas" in html_inicial
+    assert "CX-CONSULTA-" not in html_inicial
+
+    def busca(**filtros):
+        resposta = cliente.get(url, query_string={"pesquisar": "1", **filtros}, headers={"X-Caixas-Resultados": "1"})
+        assert resposta.headers["X-Caixas-Resultados"] == "1"
+        assert resposta.headers["Cache-Control"] == "private, no-store"
+        return resposta
+
+    primeiro = busca(numero_op=op).get_data(as_text=True)
+    assert primeiro.count("data-floating-url=") == 25
+    assert primeiro.index("CX-CONSULTA-27") < primeiro.index("CX-CONSULTA-26")
+    assert "28 caixa(s)" in primeiro and f"numero_op={op}" in primeiro and "pagina=2" in primeiro
+    segunda = busca(numero_op=op, pagina=2).get_data(as_text=True)
+    assert segunda.count("data-floating-url=") == 3
+    assert "POSICAO-QUANTITATIVA" not in segunda
+    for filtros in (
+        {"numero_op": op_extra},
+        {"pallet": pallet["codigo"].lower()},
+        {"numero_caixa": "cx-consulta-00"},
+        {"numero_caixa": identificador_caixa(alvo)},
+        {"numero_op": op_extra, "pallet": pallet["codigo"], "numero_caixa": identificador_caixa(alvo),
+         "data_inicial": "2026-11-27", "data_final": "2026-11-27"},
+    ):
+        html = busca(**filtros).get_data(as_text=True)
+        assert html.count("data-floating-url=") == 1
+        assert "Estornada" in html and f"{op}, {op_extra}" in html
+        assert "CX-CONSULTA-00" in html and pallet["codigo"] in html
+    assert "CX-CONSULTA-01" not in busca(numero_op=op, data_inicial="2026-11-27", pagina=2).get_data(as_text=True)
+    assert "CX-CONSULTA-02" not in busca(numero_op=op, data_final="2026-11-27", pagina=2).get_data(as_text=True)
+    assert busca(data_inicial="2026-11-28", data_final="2026-11-26").status_code == 400
+    assert busca(data_inicial="2026-02-30").status_code == 400
+    assert busca(numero_op="9999999999").status_code == 400
+    vazio = busca(numero_caixa="' OR 1=1 --").get_data(as_text=True)
+    assert "Nenhuma caixa encontrada" in vazio
+    assert busca().get_data(as_text=True).count("data-floating-url=") <= 25
+
+    with cliente.session_transaction() as sessao:
+        sessao["perfil"] = "producao"
+    embalagem = cliente.get("/embalagem-secundaria").get_data(as_text=True)
+    assert "Consultar caixas" in embalagem and "Últimas caixas formadas" not in embalagem
+    assert "CX-CONSULTA-" not in embalagem
+
+
 def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
     from io import BytesIO
 

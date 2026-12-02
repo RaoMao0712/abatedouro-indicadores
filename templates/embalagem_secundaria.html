@@ -608,39 +608,7 @@
         <p class="obs">Nenhuma bandeja pendente em PI.</p>
     {% endif %}
 </details>
-<details class="card es-disclosure"><summary>Últimas caixas formadas</summary>
-
-    {% if caixas_pa %}
-    <div class="tabela-responsiva tabela-executiva expedicao-tabela">
-        <table>
-            <thead>
-                <tr>
-                    <th>Código</th>
-                    <th>SKU</th>
-                    <th>Bandejas</th>
-                    <th>Peso líquido</th>
-                    <th>Status</th>
-                    <th>Etiqueta</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for caixa in caixas_pa %}
-                <tr>
-                    <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa, caixa.unidade_estoque) }}</td>
-                    <td>{{ caixa.sku }}</td>
-                    <td>{{ caixa.quantidade_bandejas|br_numero }}</td>
-                    <td>{{ caixa.peso_liquido|br_numero }}</td>
-                    <td>{{ caixa.status }}</td>
-                    <td>{{ acao_etiqueta_pdf(caixa, csrf_estorno) }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-        <p class="obs">Nenhuma caixa PA registrada ainda.</p>
-    {% endif %}
-</details>
+{% include '_consulta_caixas.html' %}
 </section>
 </div>
 <script>

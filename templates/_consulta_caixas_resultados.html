@@ -1,0 +1,40 @@
+{% from "_consulta_caixa.html" import codigo_caixa %}
+{% if erro_caixas %}
+    <p role="alert" class="romaneio-form-error">{{ erro_caixas }}</p>
+{% elif resultado_caixas is not defined or resultado_caixas is none %}
+    <p class="obs">Informe os filtros desejados ou clique em Pesquisar para listar as caixas por página. O período considera a data de fabricação.</p>
+{% else %}
+    <p class="obs">{{ resultado_caixas.total|br_numero(0) }} caixa(s) encontrada(s).</p>
+    {% if resultado_caixas.caixas %}
+        <div class="tabela-responsiva tabela-executiva expedicao-tabela">
+            <table>
+                <thead><tr><th>Código da caixa</th><th>Produto</th><th>Fabricação</th><th>OPs de origem</th><th>Pallet</th><th>Bandejas / unidades</th><th>Peso líquido</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for caixa in resultado_caixas.caixas %}
+                    <tr>
+                        <td>{{ codigo_caixa(caixa.id, caixa.codigo_caixa) }}</td>
+                        <td>{{ caixa.sku }}</td>
+                        <td>{{ caixa.data_fabricacao|br_data if caixa.data_fabricacao else '—' }}</td>
+                        <td>{{ caixa.ops|join(', ') or '—' }}</td>
+                        <td>{{ caixa.pallet or '—' }}</td>
+                        <td>{{ caixa.quantidade_bandejas|br_numero(0) if caixa.quantidade_bandejas is not none else '—' }}</td>
+                        <td>{% if caixa.peso_liquido is not none %}{{ caixa.peso_liquido|br_numero(3) }} kg{% else %}—{% endif %}</td>
+                        <td>{{ caixa.status or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="acoes-relatorio" aria-label="Paginação das caixas">
+            {% if resultado_caixas.pagina > 1 %}
+                <a rel="prev" class="botao-dre-exportar" href="{{ url_for('consulta_caixas_expedicao', pesquisar=1, pagina=resultado_caixas.pagina - 1, **filtros_caixas) }}">Anterior</a>
+            {% endif %}
+            <span>Página {{ resultado_caixas.pagina }} de {{ resultado_caixas.paginas }}</span>
+            {% if resultado_caixas.pagina < resultado_caixas.paginas %}
+                <a rel="next" class="botao-dre-exportar" href="{{ url_for('consulta_caixas_expedicao', pesquisar=1, pagina=resultado_caixas.pagina + 1, **filtros_caixas) }}">Próxima</a>
+            {% endif %}
+        </nav>
+    {% else %}
+        <p>Nenhuma caixa encontrada para os filtros informados.</p>
+    {% endif %}
+{% endif %}

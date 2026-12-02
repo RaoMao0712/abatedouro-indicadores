@@ -54,6 +54,7 @@ from .estornos_embalagem import (
     funcionalidade_estorno_habilitada,
 )
 from .conferencia_embalagem import confirmar_conferencia_op, obter_conferencia_op
+from .consulta_caixas import CAMPOS_CONSULTA_CAIXAS, pesquisar_caixas
 from .encerramento_op import (
     contexto_aprovacao_encerramento, listar_ops_aguardando_encerramento, preflight_encerramento_op,
 )
@@ -1190,7 +1191,6 @@ def register_expedicao_routes(app, integracoes=None):
 
         saldos_pi = buscar_ops_com_saldo_pi()
         ops_aguardando_encerramento = listar_ops_aguardando_encerramento()
-        caixas_pa = buscar_caixas_pa()
         op_id_selecionada = request.args.get("op_id", "")
         op_selecionada = None
         caixas_op = []
@@ -1293,7 +1293,6 @@ def register_expedicao_routes(app, integracoes=None):
             sku_galinha_inteira=SKU_GALINHA_INTEIRA,
             saldos_pi=saldos_pi,
             ops_aguardando_encerramento=ops_aguardando_encerramento,
-            caixas_pa=caixas_pa,
             hoje=datetime.now().strftime("%Y-%m-%d"),
             bandejas_por_caixa=BANDEJAS_POR_CAIXA,
             op_selecionada=op_selecionada,
@@ -1371,6 +1370,29 @@ def register_expedicao_routes(app, integracoes=None):
             paginacao=paginacao, url_anterior=url_anterior, url_proxima=url_proxima,
             status_opcoes=["Todos", "Aberto", "Concluído", "Cancelado", "Estornado"]
         )
+
+    @app.get("/expedicao/consultar-caixas")
+    @perfil_permitido("pcp", "qualidade", "gerencia", "expedicao", "producao")
+    def consulta_caixas_expedicao():
+        filtros = {campo: request.args.get(campo, "").strip() for campo in CAMPOS_CONSULTA_CAIXAS}
+        resultado = erro = None
+        if request.args.get("pesquisar") == "1" or any(filtros.values()):
+            try:
+                resultado = pesquisar_caixas(filtros, request.args.get("pagina", 1, type=int))
+            except ValueError as exc:
+                erro = str(exc)
+        parcial = request.headers.get("X-Caixas-Resultados") == "1"
+        resposta = app.make_response((
+            render_template(
+                "_consulta_caixas_resultados.html" if parcial else "consulta_caixas_expedicao.html",
+                filtros_caixas=filtros, resultado_caixas=resultado, erro_caixas=erro,
+            ), 400 if erro else 200,
+        ))
+        resposta.headers["Cache-Control"] = "private, no-store"
+        resposta.vary.add("X-Caixas-Resultados")
+        if parcial:
+            resposta.headers["X-Caixas-Resultados"] = "1"
+        return resposta
 
     @app.route("/expedicao/novo", methods=["GET", "POST"])
     @perfil_permitido("pcp", "qualidade", "gerencia", "expedicao")

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% from "_consulta_caixa.html" import carregar_janelas %}
 {% block conteudo %}
+{{ carregar_janelas() }}
 <div class="expedicao-page romaneios-page">
     <header class="romaneios-header">
         <div>
@@ -11,6 +13,7 @@
     </header>
 
     {% set expedicao_tab='romaneios' %}{% include '_expedicao_tabs.html' %}
+    {% include '_consulta_caixas.html' %}
 
     <form method="GET" class="card expedicao-filtro-form romaneio-filtros">
         <label>Número<input name="numero" value="{{ numero }}"></label>

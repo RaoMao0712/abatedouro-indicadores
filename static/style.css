@@ -9839,6 +9839,16 @@ dialog.floating-window {
     pointer-events: none;
 }
 .floating-window-dock button { pointer-events: auto; max-width: 100%; overflow-wrap: anywhere; }
+.consulta-caixas { overflow-anchor: none; }
+.consulta-caixas .romaneio-filtros { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+.consulta-caixas-acoes { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.consulta-caixas [data-status-caixas]:empty { margin: 0; }
+@media (max-width: 950px) {
+    .consulta-caixas .romaneio-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 480px) {
+    .consulta-caixas .romaneio-filtros { grid-template-columns: 1fr !important; }
+}
 .caixa-consulta-dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .caixa-consulta-dados dt { font-weight: 700; overflow-wrap: anywhere; }
 .caixa-consulta-dados dd { margin: 0; overflow-wrap: anywhere; }

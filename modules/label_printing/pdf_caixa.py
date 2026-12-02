@@ -20,11 +20,18 @@ def identificador_caixa(caixa_id):
     return f"CX-{caixa_id:09d}"
 
 
-def consultar_caixa_codigo(codigo):
+def id_identificador_caixa(codigo):
     if not re.fullmatch(r"CX-[0-9]{9,10}", codigo):
-        raise LookupError("Identificador de caixa inválido.")
+        return None
     caixa_id = int(codigo[3:])
     if not 0 < caixa_id <= 2147483647 or identificador_caixa(caixa_id) != codigo:
+        return None
+    return caixa_id
+
+
+def consultar_caixa_codigo(codigo):
+    caixa_id = id_identificador_caixa(codigo)
+    if caixa_id is None:
         raise LookupError("Identificador de caixa inválido.")
     with transaction() as conn:
         caixa, ops = buscar_caixa_etiqueta_cursor(conn.cursor(), caixa_id)
