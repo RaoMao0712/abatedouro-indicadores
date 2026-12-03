@@ -206,7 +206,7 @@ def criar_pallet(
         return consultar_pallet_cursor(cursor, pallet_id)
 
 
-def consultar_pallet_cursor(cursor, pallet_id, *, para_etiqueta=False):
+def consultar_pallet_cursor(cursor, pallet_id):
     cursor.execute(q("""SELECT p.*, le.nome AS localizacao_nome
                          FROM pallets p
                          LEFT JOIN locais_estoque le ON le.id=p.localizacao_atual_id
@@ -215,8 +215,7 @@ def consultar_pallet_cursor(cursor, pallet_id, *, para_etiqueta=False):
     if not pallet:
         raise ValueError("Pallet nao encontrado.")
     resultado = dict(pallet)
-    fabricacao = "cx.data_fabricacao," if para_etiqueta else ""
-    cursor.execute(q(f"""SELECT ca.*, cx.codigo_caixa, cx.sku, {fabricacao}
+    cursor.execute(q("""SELECT ca.*, cx.codigo_caixa, cx.sku,
                               cx.quantidade_bandejas, cx.peso_liquido, cx.peso_bruto,
                               cx.quantidade_pacotes, cx.quantidade_galinhas,
                               cx.unidade_estoque, cx.apresentacao, cx.status,
@@ -310,7 +309,7 @@ def registrar_impressao_etiqueta(
                 raise ValueError("idempotency_key ja usada por outra operacao.")
             dados = _dados_evento(dict(existente))
             if renderizar:
-                fotografia = consultar_pallet_cursor(cursor, pallet_id, para_etiqueta=True)
+                fotografia = consultar_pallet_cursor(cursor, pallet_id)
                 if existente["pallet_id"] != pallet_id or fotografia["versao"] != dados["versao_pallet"]:
                     raise ValueError("A etiqueta ficou desatualizada. Reabra a impressão.")
                 return dados, renderizar(fotografia, dados["versao"])
@@ -326,7 +325,7 @@ def registrar_impressao_etiqueta(
         motivo = str(justificativa or "").strip() or None
         if (versao > 1 or pallet["status"] == "CANCELADO") and not motivo:
             raise ValueError("Motivo obrigatorio para reimpressao ou excecao administrativa.")
-        fotografia = consultar_pallet_cursor(cursor, pallet_id, para_etiqueta=bool(renderizar))
+        fotografia = consultar_pallet_cursor(cursor, pallet_id)
         pdf = renderizar(fotografia, versao) if renderizar else None
         dados = {
             "versao": versao,
@@ -1516,6 +1515,24 @@ def _alterar_estado_formal(
         if pallet["status"] not in permitidos:
             raise ValueError(f"Transição {pallet['status']} → {novo} não permitida.")
         caixas = _caixas_do_pallet_cursor(cursor, pallet_id)
+        if evento == "PALLET_REABERTO":
+            # As reservas de caixas também usam o bloqueio das posições de PA.
+            caixas = [dict(_obter_caixa(cursor, item["id"], bloquear=True))
+                      for item in sorted(caixas, key=lambda caixa: caixa["id"])]
+            if any(item.get("reservado_expedicao_id") or item.get("quantidade_pacotes_reservados")
+                   or item.get("disponibilidade") in {"RESERVADO", "EXPEDIDO", "TRANSFERIDO"}
+                   for item in caixas):
+                raise ValueError("Pallet possui conteúdo reservado ou vinculado a uma expedição.")
+            cursor.execute(q("""
+                SELECT 1 FROM expedicao_itens ei
+                JOIN expedicoes e ON e.id=ei.expedicao_id
+                LEFT JOIN pallet_caixas_atuais ca ON ca.caixa_id=ei.caixa_id AND ca.pallet_id=?
+                WHERE (ca.caixa_id IS NOT NULL OR ei.pallet_origem_id=?)
+                  AND COALESCE(ei.ativo,1)=1
+                  AND e.status IN ('Aberto','Concluído') LIMIT 1
+            """), (pallet_id, pallet_id))
+            if cursor.fetchone():
+                raise ValueError("Pallet possui conteúdo vinculado a um romaneio ativo ou concluído.")
         if vazio and caixas:
             raise ValueError("Pallet com conteúdo deve ser esvaziado formalmente antes do cancelamento.")
         if novo == "ENCERRADO" and any(

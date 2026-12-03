@@ -19,7 +19,7 @@ def test_amostra_vetorial_no_tamanho_e_namespace_reservados(nome):
     assert pdf.trailer["/Root"]["/ViewerPreferences"]["/PrintScaling"] == "/None"
     texto = pagina.extract_text()
     assert "ETIQUETA DE TESTE — SEM VALOR OPERACIONAL" in texto
-    assert "W2W-TESTE-" + nome.upper() in texto
+    assert ("W2W-TESTE-PALT-000001" if nome.startswith("pallet-") else "W2W-TESTE-" + nome.upper()) in texto
 
 
 def test_classificacao_independe_do_produto_e_nao_deduz_peso():
@@ -36,20 +36,22 @@ def test_classificacao_independe_do_produto_e_nao_deduz_peso():
         assert cores[-1] == [0, 0, 0]
 
 
-@pytest.mark.parametrize("classes, esperado", [
-    ([], ("NEUTRO", "VAZIO")), (["PI", "PI"], ("PI", "INTERMEDIÁRIO")),
-    (["PA", "PA"], ("PA", "ACABADO")), (["PI", "PA"], ("NEUTRO", "MISTO PI/PA")),
-    (["PA", None], ("NEUTRO", "INDEFINIDA")),
+@pytest.mark.parametrize("status, esperado", [
+    ("ABERTO", "ABERTO"), ("EM_FORMACAO", "ABERTO"), ("DISPONIVEL", "ABERTO"),
+    ("RESERVADO", "ABERTO"), ("PARCIALMENTE_CARREGADO", "ABERTO"),
+    ("CARREGADO", "ABERTO"), ("CANCELADO", "ABERTO"), ("ENCERRADO", "ENCERRADO"),
 ])
-def test_classificacao_do_conteudo_do_pallet(classes, esperado):
-    classe, texto = perfil_pallet(classes)
-    assert classe == esperado[0] and esperado[1] in texto
+def test_estado_define_os_dois_perfis(status, esperado):
+    assert perfil_pallet(status) == esperado
 
 
-def test_pallet_operacional_pa_sem_medicao_total():
-    pallet = {"codigo": "PALT-000123", "ops_texto": "58", "totais": {"bandejas": 0, "pacotes": 4, "aves": 8},
-              "caixas": [{"sku": "Outro SKU", "galinhas_por_pacote": 2, "peso_liquido": None}]}
-    texto = PdfReader(BytesIO(gerar_pdf_pallet(pallet, 1))).pages[0].extract_text()
-    assert "PA — PRODUTO ACABADO" in texto
-    assert "Outro SKU V2" in texto
-    assert "Peso: não aferido" in texto
+@pytest.mark.parametrize("status, fundo", [("ABERTO", 1), ("ENCERRADO", 0)])
+def test_pallet_preserva_codigo_e_independe_do_conteudo(status, fundo):
+    pallet = {"codigo": "PALT-000123", "status": status, "caixas": []}
+    vazio = gerar_pdf_pallet(pallet, 1)
+    pallet["caixas"] = [{"sku": "PI"}, {"sku": "PA"}]
+    assert gerar_pdf_pallet(pallet, 1) == vazio
+    pagina = PdfReader(BytesIO(vazio)).pages[0]
+    assert status in pagina.extract_text() and "PALT-000123" in pagina.extract_text()
+    cores = [list(args) for args, op in pagina.get_contents().operations if op == b"rg"]
+    assert cores[:3] == [[fundo]*3, [1-fundo]*3, [1]*3]

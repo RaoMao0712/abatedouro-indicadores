@@ -6,13 +6,14 @@ from reportlab.graphics import renderSVG
 from reportlab.graphics.barcode import createBarcodeDrawing
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
-from modules.label_printing.layout_pdf import PERFIS, gerar_etiqueta_pdf, perfil_pallet, peso_texto
-from modules.producao.etiquetas import formatar_data
+from modules.label_printing.layout_pdf import PERFIS, gerar_etiqueta_pdf, perfil_pallet
 
 
-def _perfil(pallet):
-    # A consulta vigente do pallet obtém todas as posições de pa_caixas.
-    return perfil_pallet("PA" for _ in pallet.get("caixas", ()))
+def _estado_etiqueta(pallet):
+    status = pallet.get("status")
+    perfil = perfil_pallet(status)
+    titulo = "CANCELADO" if status == "CANCELADO" else PERFIS[perfil][0]
+    return perfil, titulo
 
 
 def _peso_total(caixas, campo):
@@ -21,28 +22,12 @@ def _peso_total(caixas, campo):
 
 
 def gerar_pdf_pallet(pallet, versao):
-    classe, titulo = _perfil(pallet)
-    caixas = pallet["caixas"]
-    produtos = dict.fromkeys(
-        f"{item['sku']} V{item['galinhas_por_pacote']}"
-        if item.get("galinhas_por_pacote") in {1, 2} else item["sku"]
-        for item in caixas
-    )
-    peso = _peso_total(caixas, "peso_liquido")
-    datas = {formatar_data(item.get("data_fabricacao")) for item in caixas}
-    data = next(iter(datas)) if len(datas) == 1 else None
-    totais = pallet["totais"]
-    qtd = [f"{totais[chave]:g} {nome}" for chave, nome in (
-        ("bandejas", "bandejas"), ("pacotes", "pacotes"), ("aves", "aves"),
-    ) if totais[chave]]
-    medicoes = [peso_texto(peso), f"v{versao}"]
-    if data:
-        medicoes.insert(0, f"Produção {data}")
+    perfil, titulo = _estado_etiqueta(pallet)
+    situacao = pallet["status"]
+    detalhe = f"Situação logística: {situacao.replace('_', ' ')}  |  v{versao}"
     return gerar_etiqueta_pdf(
-        pallet["codigo"], classe=classe, titulo=titulo,
-        produto=" / ".join(produtos) if produtos else "Pallet logístico",
-        detalhes=(f"OP(s) {pallet['ops_texto']}  |  {len(caixas)} posição(ões)",
-                  " · ".join(qtd), "  |  ".join(medicoes)),
+        pallet["codigo"], classe=perfil, titulo=titulo, produto=f"Pallet {pallet['codigo']}",
+        detalhes=(detalhe,),
     )
 
 
@@ -72,7 +57,7 @@ def qr_data_url(payload):
 
 def montar_etiqueta(pallet, detalhe_url, versao):
     caixas = pallet.get("caixas", [])
-    classe, classificacao_texto = _perfil(pallet)
+    classe, classificacao_texto = _estado_etiqueta(pallet)
     _, fundo, texto = PERFIS[classe]
     unidades = sorted({str(item.get("unidade_estoque") or "CAIXA") for item in caixas})
     produtos = []

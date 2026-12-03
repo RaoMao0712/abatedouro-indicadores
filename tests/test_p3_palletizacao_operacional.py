@@ -64,7 +64,8 @@ def banco(tmp_path, monkeypatch):
             UPDATE pa_caixas SET galinhas_por_pacote=2 WHERE unidade_estoque='PACOTE';
             ALTER TABLE expedicoes ADD COLUMN status TEXT DEFAULT 'Aberto';
             ALTER TABLE ordens_producao ADD COLUMN status TEXT DEFAULT 'Aberta';
-            CREATE TABLE expedicao_itens(id INTEGER PRIMARY KEY,expedicao_id INTEGER,caixa_id INTEGER,ativo INTEGER DEFAULT 1);
+            CREATE TABLE expedicao_itens(id INTEGER PRIMARY KEY,expedicao_id INTEGER,caixa_id INTEGER,
+                ativo INTEGER DEFAULT 1,pallet_origem_id INTEGER);
             CREATE TABLE estoque_eventos(id INTEGER PRIMARY KEY AUTOINCREMENT,caixa_id INTEGER,
               expedicao_id INTEGER,acao TEXT,situacao_anterior TEXT,situacao_nova TEXT,
               condicao_anterior TEXT,condicao_nova TEXT,quantidade REAL,peso REAL,
@@ -627,6 +628,32 @@ def test_p7_estados_cancelamento_reabertura_e_idempotencia(banco):
     palletizacao.cancelar_pallet(pallet["id"], usuario="ADM", idempotency_key="P7-CANC",
                                 justificativa="Pallet vazio sem uso")
     assert palletizacao.consultar_pallet(pallet["id"])["status"] == "CANCELADO"
+
+
+def test_reabertura_preserva_identidade_e_respeita_romaneio(banco):
+    pallet = criar("ETIQUETA-REABERTURA")
+    palletizacao.adicionar_caixa(pallet["id"], 1, usuario="PCP", idempotency_key="ETIQ-ADD")
+    palletizacao.encerrar_pallet(pallet["id"], usuario="PCP", idempotency_key="ETIQ-ENC")
+    with banco() as conn:
+        conn.execute("UPDATE pa_caixas SET quantidade_pacotes_reservados=1 WHERE id=1")
+    with pytest.raises(ValueError, match="reservado"):
+        palletizacao.reabrir_pallet(pallet["id"], usuario="ADM", idempotency_key="ETIQ-REAB",
+                                   justificativa="Retomada")
+    with banco() as conn:
+        conn.execute("UPDATE pa_caixas SET quantidade_pacotes_reservados=0 WHERE id=1")
+        conn.execute("INSERT INTO expedicoes(id,status) VALUES (99,'Concluído')")
+        conn.execute("INSERT INTO expedicao_itens(expedicao_id,caixa_id,pallet_origem_id) VALUES (99,1,?)",
+                     (pallet["id"],))
+    with pytest.raises(ValueError, match="romaneio ativo ou concluído"):
+        palletizacao.reabrir_pallet(pallet["id"], usuario="ADM", idempotency_key="ETIQ-REAB",
+                                   justificativa="Retomada")
+    with banco() as conn:
+        conn.execute("UPDATE expedicao_itens SET ativo=0 WHERE expedicao_id=99")
+    reaberto = palletizacao.reabrir_pallet(pallet["id"], usuario="ADM", idempotency_key="ETIQ-REAB",
+                                          justificativa="Retomada")
+    assert reaberto["codigo"] == pallet["codigo"]
+    assert reaberto["status"] == "DISPONIVEL"
+    assert [item["caixa_id"] for item in reaberto["caixas"]] == [1]
 
 
 def test_p7_agrupar_desagrupar_sem_duplicar_posicoes(banco):

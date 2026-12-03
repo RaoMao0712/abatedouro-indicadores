@@ -218,7 +218,8 @@ def test_identidade_na_busca_e_reconciliacao_legada(ambiente):
 def test_pdf_pallet_compacto_versionado_e_amostras_sem_escrita(ambiente):
     from io import BytesIO
     from pypdf import PdfReader
-    from modules.expedicao.palletizacao import criar_pallet, listar_eventos_pallet
+    from modules.expedicao.palletizacao import (criar_pallet, encerrar_pallet, listar_eventos_pallet,
+                                               reabrir_pallet)
     from modules.label_printing.layout_pdf import AMOSTRAS
 
     app, _ = ambiente
@@ -233,20 +234,28 @@ def test_pdf_pallet_compacto_versionado_e_amostras_sem_escrita(ambiente):
     for modelo in AMOSTRAS:
         assert cliente.get("/embalagem-secundaria/etiqueta-teste.pdf", query_string={"modelo": modelo}).mimetype == "application/pdf"
     assert listar_eventos_pallet(pallet["id"]) == antes
-    for versao in (1, 2):
-        assert cliente.get(rota).status_code == 200
+    for versao, estado in enumerate(("ABERTO", "ENCERRADO", "ABERTO"), 1):
+        if versao == 2:
+            encerrar_pallet(pallet["id"], usuario="PCP", idempotency_key="pallet-pdf-encerrar")
+        elif versao == 3:
+            reabrir_pallet(pallet["id"], usuario="Admin", idempotency_key="pallet-pdf-reabrir",
+                           justificativa="Retomada autorizada")
+        tela = cliente.get(rota)
+        assert tela.status_code == 200
+        if versao > 1:
+            assert "substitua a etiqueta física" in tela.get_data(as_text=True)
         with cliente.session_transaction() as sessao:
             token = sessao[chave]
         dados = {"idempotency_key": token, "formato": "pdf-100x50"}
-        if versao == 2:
+        if versao > 1:
             assert cliente.post(rota, data=dados).status_code == 302
             dados["justificativa"] = "Segunda via controlada"
         resposta = cliente.post(rota, data=dados)
         assert resposta.status_code == 200 and resposta.mimetype == "application/pdf"
         texto = PdfReader(BytesIO(resposta.data)).pages[0].extract_text()
-        assert f"v{versao}" in texto and "PALLET NEUTRO — VAZIO" in texto
+        assert f"v{versao}" in texto and estado in texto and pallet["codigo"] in texto
     eventos = listar_eventos_pallet(pallet["id"])
-    assert sum(evento["tipo_evento"] == "ETIQUETA_PALLET_IMPRESSA" for evento in eventos) == 2
+    assert sum(evento["tipo_evento"] == "ETIQUETA_PALLET_IMPRESSA" for evento in eventos) == 3
 
 
 def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):

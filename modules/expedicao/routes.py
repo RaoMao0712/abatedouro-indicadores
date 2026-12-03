@@ -423,7 +423,7 @@ def register_expedicao_routes(app, integracoes=None):
         return redirect(url_for("detalhe_pallet_expedicao", pallet_id=pallet["id"]))
 
     @app.get("/expedicao/pallets/<int:pallet_id>")
-    @perfil_permitido("pcp", "qualidade", "expedicao", "admin")
+    @perfil_permitido("pcp", "qualidade", "expedicao", "admin", "gerencia")
     def detalhe_pallet_expedicao(pallet_id):
         try:
             pallet = consultar_pallet(pallet_id)

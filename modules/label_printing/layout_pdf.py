@@ -14,20 +14,13 @@ from config import ESTABELECIMENTO_DOCUMENTO, MARCA_SISTEMA
 PERFIS = {
     "PI": ("PI — PRODUTO INTERMEDIÁRIO", black, white),
     "PA": ("PA — PRODUTO ACABADO", white, black),
-    "NEUTRO": ("PALLET NEUTRO", white, black),
+    "ABERTO": ("ABERTO", white, black),
+    "ENCERRADO": ("ENCERRADO", black, white),
 }
 
 
-def perfil_pallet(classificacoes):
-    classes = set(classificacoes)
-    if classes == {"PI"} or classes == {"PA"}:
-        perfil = next(iter(classes))
-        return perfil, PERFIS[perfil][0]
-    if not classes:
-        return "NEUTRO", "PALLET NEUTRO — VAZIO"
-    if classes == {"PI", "PA"}:
-        return "NEUTRO", "PALLET NEUTRO — CONTEÚDO MISTO PI/PA"
-    return "NEUTRO", "PALLET NEUTRO — CLASSIFICAÇÃO INDEFINIDA"
+def perfil_pallet(status):
+    return "ENCERRADO" if status == "ENCERRADO" else "ABERTO"
 
 
 def _texto(pdf, valor, y, tamanho, *, forte=False, centro=False):
@@ -98,16 +91,19 @@ AMOSTRAS = {
     "caixa-pa-cortada": ("PA", "Galinha Cortada Congelada", "Bandejas/unidades 12", 10.0, None),
     "caixa-pa-v1": ("PA", "Galinha Inteira · V1", "8 pacotes · 1 ave por pacote", None, None),
     "caixa-pa-v2": ("PA", "Galinha Inteira · V2", "4 pacotes · 2 aves por pacote", None, None),
-    "pallet-pi": ("PI", "Pallet · galinhas aguardando corte", "4 caixas · 96 aves", None, None),
-    "pallet-pa": ("PA", "Pallet · Galinha Cortada Congelada", "8 caixas · 96 bandejas", 80.0, None),
-    "pallet-neutro": ("NEUTRO", "Pallet logístico", "0 caixas", None, perfil_pallet([])[1]),
+    "pallet-aberto": ("ABERTO", "Pallet logístico", None, None, None),
+    "pallet-encerrado": ("ENCERRADO", "Pallet logístico", None, None, None),
 }
 
 
 def gerar_amostra(nome):
     classe, produto, quantidade, peso, titulo = AMOSTRAS[nome]
+    detalhes = (
+        "OP 90001  |  Produção 03/12/2026",
+        f"{quantidade}  |  {peso_texto(peso)}",
+    ) if quantidade else ()
     return gerar_etiqueta_pdf(
-        "W2W-TESTE-" + nome.upper(), classe=classe, produto=produto, titulo=titulo, teste=True,
-        detalhes=(f"OP 90001  |  Produção 03/12/2026" if nome != "pallet-neutro" else "Identificação de pallet vazio",
-                  f"{quantidade}  |  {peso_texto(peso)}"),
+        "W2W-TESTE-PALT-000001" if nome.startswith("pallet-") else "W2W-TESTE-" + nome.upper(),
+        classe=classe, produto=produto, titulo=titulo,
+        teste=True, detalhes=detalhes,
     )
