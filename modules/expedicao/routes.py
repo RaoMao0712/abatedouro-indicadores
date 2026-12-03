@@ -11,6 +11,7 @@ from io import BytesIO
 from config import EMPRESA_EMITENTE, ESTABELECIMENTO_DOCUMENTO, IDENTIFICACAO_TECNOLOGIA
 from database import conectar, q, transaction
 from modules.auth.decorators import perfil_permitido
+from modules.logistica.identidade import resolver_identidade
 from modules.producao.services import buscar_op_por_id
 from modules.producao.skus_legados import SKU_GALINHA_INTEIRA, validar_sku_operacional
 from modules.producao.operacoes_op import (
@@ -98,7 +99,7 @@ from modules.label_printing.services import (
     buscar_caixa_etiqueta_cursor, caixa_etiqueta_inativa, listar_jobs_caixas, solicitar_reimpressao,
 )
 from modules.label_printing.pdf_caixa import (
-    consultar_caixa_codigo, gerar_etiqueta_teste, identificador_caixa, solicitar_pdf_caixa,
+    gerar_etiqueta_teste, identificador_caixa, solicitar_pdf_caixa,
 )
 from modules.parceiros.services import (
     PAPEL_CLIENTE, listar_clientes_ativos, listar_parceiros_por_papel,
@@ -1108,7 +1109,7 @@ def register_expedicao_routes(app, integracoes=None):
     @perfil_permitido("pcp", "producao", "gerencia")
     def consultar_caixa_por_codigo(codigo):
         try:
-            resposta = jsonify(consultar_caixa_codigo(codigo))
+            resposta = jsonify(resolver_identidade(codigo))
         except LookupError as erro:
             abort(404, str(erro))
         resposta.headers["Cache-Control"] = "private, no-store"

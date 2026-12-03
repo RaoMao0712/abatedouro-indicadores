@@ -5,6 +5,7 @@ from datetime import date
 
 from database import q, transaction
 from modules.label_printing.pdf_caixa import id_identificador_caixa
+from modules.logistica.identidade import eh_codigo_logistico
 
 
 CAIXAS_POR_PAGINA = 25
@@ -52,7 +53,14 @@ def pesquisar_caixas(filtros, pagina):
     if filtros["numero_caixa"]:
         codigo = filtros["numero_caixa"].upper()
         identificador = id_identificador_caixa(codigo)
-        if identificador is None:
+        if eh_codigo_logistico(codigo):
+            condicoes.append("""(UPPER(cx.codigo_caixa) = ? OR EXISTS (
+                SELECT 1 FROM unidades_logisticas ul
+                WHERE ul.codigo=? AND ul.caixa_legada_id=cx.id
+                  AND NOT EXISTS (SELECT 1 FROM pa_caixas legado WHERE UPPER(legado.codigo_caixa)=?)
+            ))""")
+            params.extend((codigo, codigo, codigo))
+        elif identificador is None:
             condicoes.append("UPPER(cx.codigo_caixa) = ?")
             params.append(codigo)
         else:

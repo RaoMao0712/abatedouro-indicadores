@@ -177,6 +177,44 @@ def test_consulta_parametrizada_de_caixas(ambiente):
     assert "CX-CONSULTA-" not in embalagem
 
 
+def test_identidade_na_busca_e_reconciliacao_legada(ambiente):
+    from modules.label_printing.pdf_caixa import identificador_caixa
+    from modules.logistica.identidade import associar_caixa_legada
+
+    app, transaction = ambiente
+    op = criar_op_pg(transaction, "Galinha Cortada", 24, "Identidade logística")
+    with transaction() as conn:
+        cursor = conn.cursor()
+        caixa = semear_caixa_cortada(cursor, op, "CX-IDENTIDADE-B1", 12)
+
+    def saldos():
+        with transaction() as conn:
+            cursor = conn.cursor()
+            tabelas = ("pa_caixas", "pa_caixa_composicao", "estoque_produto_intermediario",
+                       "pallet_caixas_atuais", "expedicoes", "expedicao_itens", "estoque_eventos",
+                       "cmv_camadas", "cmv_eventos")
+            resultado = []
+            for tabela in tabelas:
+                cursor.execute(f"SELECT * FROM {tabela} ORDER BY id")
+                resultado.append(cursor.fetchall())
+            return resultado
+
+    antes = saldos()
+    unidade = associar_caixa_legada(caixa, "PCP teste")["unidade"]
+    assert saldos() == antes
+    cliente = app.test_client()
+    codigo_antigo = identificador_caixa(caixa)
+    with cliente.session_transaction() as sessao:
+        sessao.update(usuario_id=1, nome="PCP teste", perfil="pcp")
+    for codigo in (codigo_antigo, unidade["codigo"]):
+        resposta = cliente.get(f"/embalagem-secundaria/caixas/codigo/{codigo}")
+        assert resposta.status_code == 200
+        assert resposta.json.get("caixa_legada_id", resposta.json["id"]) == caixa
+        resultados = cliente.get("/expedicao/consultar-caixas", query_string={"numero_caixa": codigo})
+        assert resultados.status_code == 200
+        assert f'data-floating-url="/embalagem-secundaria/caixas/{caixa}/consulta"' in resultados.get_data(as_text=True)
+
+
 def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
     from io import BytesIO
 

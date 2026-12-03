@@ -61,6 +61,7 @@ from modules.expedicao.services import (
 )
 from modules.expedicao.estornos_embalagem import criar_tabelas_estornos_embalagem
 from modules.expedicao.palletizacao import criar_estrutura_palletizacao
+from modules.logistica.identidade import migrar_identidade_logistica
 from modules.label_printing import criar_tabelas_impressao_etiquetas
 from modules.label_printing.routes import register_label_printing_routes
 from modules.expedicao.estoque_service import (
@@ -614,6 +615,7 @@ def inicializar_schema_aplicacao():
         criar_tabelas_estoque_confiavel,
         criar_tabelas_estornos_embalagem,
         criar_estrutura_palletizacao,
+        migrar_identidade_logistica,
         criar_tabelas_operacoes_op,
         *([aplicar_migration_ciclos_op_postgres] if DATABASE_URL else []),
         criar_tabelas_almoxarifado,
