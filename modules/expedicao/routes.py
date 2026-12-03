@@ -101,6 +101,7 @@ from modules.label_printing.services import (
 from modules.label_printing.pdf_caixa import (
     gerar_etiqueta_teste, identificador_caixa, solicitar_pdf_caixa,
 )
+from modules.label_printing.layout_pdf import AMOSTRAS, gerar_amostra
 from modules.parceiros.services import (
     PAPEL_CLIENTE, listar_clientes_ativos, listar_parceiros_por_papel,
 )
@@ -137,7 +138,7 @@ from .palletizacao import (
     estado_etiqueta_pallet,
     registrar_impressao_etiqueta,
 )
-from .etiqueta_pallet import montar_etiqueta
+from .etiqueta_pallet import gerar_pdf_pallet, montar_etiqueta
 
 
 def listar_clientes(*, somente_ativos=True):
@@ -461,14 +462,19 @@ def register_expedicao_routes(app, integracoes=None):
                 excecao = request.form.get("excecao_cancelado") == "1"
                 if excecao and session.get("perfil") not in {"admin", "gerencia"}:
                     raise ValueError("Somente administracao pode autorizar etiqueta de pallet cancelado.")
+                compacto = request.form.get("formato") == "pdf-100x50"
                 impresso = registrar_impressao_etiqueta(
                     pallet_id,
                     usuario=session.get("nome") or "Usuario nao identificado",
                     idempotency_key=chave,
                     justificativa=(request.form.get("justificativa") or "").strip() or None,
                     permitir_cancelado=excecao,
+                    renderizar=gerar_pdf_pallet if compacto else None,
                 )
                 session.pop(chave_sessao, None)
+                if compacto:
+                    dados, pdf = impresso
+                    return resposta_etiqueta_pdf(pdf, f"etiqueta-{dados['codigo']}-v{dados['versao']}.pdf")
                 return redirect(url_for(
                     "etiqueta_pallet_expedicao", pallet_id=pallet_id,
                     versao=impresso["versao"], imprimir=1,
@@ -1101,9 +1107,19 @@ def register_expedicao_routes(app, integracoes=None):
         return resposta_etiqueta_pdf(pdf, f"etiqueta-{codigo}.pdf")
 
     @app.get("/embalagem-secundaria/etiqueta-teste.pdf")
-    @perfil_permitido("pcp", "producao", "gerencia")
+    @perfil_permitido("pcp", "producao", "gerencia", "expedicao")
     def pdf_etiqueta_teste():
+        modelo = request.args.get("modelo")
+        if modelo is not None:
+            if modelo not in AMOSTRAS:
+                abort(404)
+            return resposta_etiqueta_pdf(gerar_amostra(modelo), f"etiqueta-teste-{modelo}.pdf")
         return resposta_etiqueta_pdf(gerar_etiqueta_teste(), "w2w-etiqueta-teste-100x50.pdf")
+
+    @app.get("/expedicao/etiquetas-teste")
+    @perfil_permitido("pcp", "producao", "gerencia", "expedicao")
+    def amostras_etiquetas():
+        return render_template("etiquetas_teste.html")
 
     @app.get("/embalagem-secundaria/caixas/codigo/<codigo>")
     @perfil_permitido("pcp", "producao", "gerencia")

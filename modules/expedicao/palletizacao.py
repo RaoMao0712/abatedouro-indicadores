@@ -206,7 +206,7 @@ def criar_pallet(
         return consultar_pallet_cursor(cursor, pallet_id)
 
 
-def consultar_pallet_cursor(cursor, pallet_id):
+def consultar_pallet_cursor(cursor, pallet_id, *, para_etiqueta=False):
     cursor.execute(q("""SELECT p.*, le.nome AS localizacao_nome
                          FROM pallets p
                          LEFT JOIN locais_estoque le ON le.id=p.localizacao_atual_id
@@ -215,7 +215,8 @@ def consultar_pallet_cursor(cursor, pallet_id):
     if not pallet:
         raise ValueError("Pallet nao encontrado.")
     resultado = dict(pallet)
-    cursor.execute(q("""SELECT ca.*, cx.codigo_caixa, cx.sku,
+    fabricacao = "cx.data_fabricacao," if para_etiqueta else ""
+    cursor.execute(q(f"""SELECT ca.*, cx.codigo_caixa, cx.sku, {fabricacao}
                               cx.quantidade_bandejas, cx.peso_liquido, cx.peso_bruto,
                               cx.quantidade_pacotes, cx.quantidade_galinhas,
                               cx.unidade_estoque, cx.apresentacao, cx.status,
@@ -296,7 +297,7 @@ def estado_etiqueta_pallet(pallet_id):
 
 def registrar_impressao_etiqueta(
     pallet_id, *, usuario, idempotency_key, justificativa=None,
-    permitir_cancelado=False,
+    permitir_cancelado=False, renderizar=None,
 ):
     """Aloca uma versão única e audita a impressão sem alterar o domínio físico."""
     chave = _validar_chave(idempotency_key)
@@ -307,7 +308,13 @@ def registrar_impressao_etiqueta(
         if existente:
             if existente["tipo_evento"] != "ETIQUETA_PALLET_IMPRESSA":
                 raise ValueError("idempotency_key ja usada por outra operacao.")
-            return _dados_evento(dict(existente))
+            dados = _dados_evento(dict(existente))
+            if renderizar:
+                fotografia = consultar_pallet_cursor(cursor, pallet_id, para_etiqueta=True)
+                if existente["pallet_id"] != pallet_id or fotografia["versao"] != dados["versao_pallet"]:
+                    raise ValueError("A etiqueta ficou desatualizada. Reabra a impressão.")
+                return dados, renderizar(fotografia, dados["versao"])
+            return dados
         pallet = _obter_pallet(cursor, pallet_id, bloquear=True)
         if pallet["status"] == "CANCELADO" and not permitir_cancelado:
             raise ValueError("Pallet cancelado nao permite impressao normal de etiqueta.")
@@ -319,7 +326,8 @@ def registrar_impressao_etiqueta(
         motivo = str(justificativa or "").strip() or None
         if (versao > 1 or pallet["status"] == "CANCELADO") and not motivo:
             raise ValueError("Motivo obrigatorio para reimpressao ou excecao administrativa.")
-        fotografia = consultar_pallet_cursor(cursor, pallet_id)
+        fotografia = consultar_pallet_cursor(cursor, pallet_id, para_etiqueta=bool(renderizar))
+        pdf = renderizar(fotografia, versao) if renderizar else None
         dados = {
             "versao": versao,
             "tipo": "PRIMEIRA_IMPRESSAO" if versao == 1 else "REIMPRESSAO",
@@ -333,7 +341,7 @@ def registrar_impressao_etiqueta(
             cursor, pallet_id=pallet_id, tipo_evento="ETIQUETA_PALLET_IMPRESSA",
             usuario=usuario, idempotency_key=chave, justificativa=motivo, dados=dados,
         )
-        return dados
+        return (dados, pdf) if renderizar else dados
 
 
 def _enriquecer_pallet(pallet):

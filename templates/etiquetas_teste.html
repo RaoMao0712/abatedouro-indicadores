@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<section class="card">
+    <h2>Etiquetas de teste</h2>
+    <p>PDF vetorial de 100 × 50 mm. Na Elgin L42-DT, selecione tamanho real (100%) e use o intervalo de 3 mm já configurado.</p>
+    <ul>
+        {% for modelo, titulo in [
+            ('caixa-pi', 'Caixa PI — galinhas inteiras aguardando corte'),
+            ('caixa-pa-cortada', 'Caixa PA — Galinha Cortada Congelada'),
+            ('caixa-pa-v1', 'Caixa PA — Galinha Inteira V1'),
+            ('caixa-pa-v2', 'Caixa PA — Galinha Inteira V2'),
+            ('pallet-pi', 'Pallet PI'), ('pallet-pa', 'Pallet PA'), ('pallet-neutro', 'Pallet neutro')
+        ] %}
+        <li><a href="{{ url_for('pdf_etiqueta_teste', modelo=modelo) }}" target="_blank" rel="noopener">{{ titulo }}</a></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}

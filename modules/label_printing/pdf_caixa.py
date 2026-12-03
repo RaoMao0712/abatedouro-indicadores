@@ -2,17 +2,10 @@
 
 import re
 from decimal import Decimal, InvalidOperation
-from io import BytesIO
-
-from reportlab.graphics.barcode.code128 import Code128
-from reportlab.lib.units import mm
-from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfgen.canvas import Canvas
-
-from config import ESTABELECIMENTO_DOCUMENTO, MARCA_SISTEMA
 from database import DATABASE_URL, q, transaction
 from modules.producao.etiquetas import formatar_data
 
+from .layout_pdf import gerar_amostra, gerar_etiqueta_pdf, peso_texto
 from .services import _auditar, buscar_caixa_etiqueta_cursor, caixa_etiqueta_inativa
 
 
@@ -46,37 +39,8 @@ def consultar_caixa_codigo(codigo):
         }
 
 
-def _gerar_pdf(codigo, linhas):
-    buffer = BytesIO()
-    largura = 100 * mm
-    pdf = Canvas(buffer, pagesize=(largura, 50 * mm), invariant=True)
-    pdf.setTitle(f"Etiqueta {codigo}")
-    pdf.setViewerPreference("PrintScaling", "None")
-    for texto, altura, tamanho, fonte in linhas:
-        texto = " ".join(texto.split())
-        medida = stringWidth(texto, fonte, tamanho)
-        tamanho *= min(1, 94 * mm / medida)
-        if tamanho < 6:
-            raise ValueError("O conteúdo oficial é extenso demais para a etiqueta de 100 × 50 mm.")
-        pdf.setFont(fonte, tamanho)
-        pdf.drawString(3 * mm, altura * mm, texto)
-
-    barras = Code128(codigo, barWidth=0.375 * mm, barHeight=16 * mm,
-                     lquiet=4 * mm, rquiet=4 * mm, quiet=True)
-    barras.drawOn(pdf, (largura - barras.width) / 2, 9 * mm)
-    pdf.setFont("Helvetica", 10)
-    pdf.drawCentredString(largura / 2, 4.5 * mm, codigo)
-    pdf.showPage()
-    pdf.save()
-    return buffer.getvalue()
-
-
 def gerar_etiqueta_teste():
-    return _gerar_pdf("W2W-TESTE-100X50", [
-        (MARCA_SISTEMA, 44, 10, "Helvetica-Bold"),
-        ("ETIQUETA DE TESTE — NÃO UTILIZAR NO ESTOQUE REAL", 36, 10, "Helvetica-Bold"),
-        ("Code 128 · 100 × 50 mm · Tamanho real (100%)", 30, 9, "Helvetica"),
-    ])
+    return gerar_amostra("caixa-pa-cortada")
 
 
 def _decimal_positivo(valor, campo):
@@ -110,13 +74,13 @@ def solicitar_pdf_caixa(caixa_id, *, usuario, perfil):
         quantidade = _decimal_positivo(caixa["quantidade_bandejas"], "total de bandejas/unidades").normalize()
         op_ids = [op["op_id"] for op in ops]
         codigo = identificador_caixa(caixa_id)
-        pdf = _gerar_pdf(codigo, [
-            (f"{ESTABELECIMENTO_DOCUMENTO} · {MARCA_SISTEMA}", 43, 9, "Helvetica-Bold"),
-            (produto, 36, 14, "Helvetica-Bold"),
-            (f"OP {', '.join(map(str, op_ids))}  |  Produção {data}", 31, 9, "Helvetica"),
-            (f"Bandejas/unidades {quantidade:f}  |  Peso líquido {peso:.3f} kg".replace(".", ","),
-             26.5, 10, "Helvetica-Bold"),
-        ])
+        # Este fluxo consulta exclusivamente pa_caixas, fonte de PA.
+        pdf = gerar_etiqueta_pdf(
+            codigo, classe="PA", produto=produto, detalhes=(
+                f"OP {', '.join(map(str, op_ids))}  |  Produção {data}",
+                f"Bandejas/unidades {quantidade:f}".replace(".", ",") + f"  |  {peso_texto(peso)}",
+            ),
+        )
         cursor.execute(q("""
             SELECT 1 FROM label_print_audit_events
             WHERE entity_type='BOX' AND entity_uuid=? AND action='PDF_IMPRESSAO_SOLICITADA'

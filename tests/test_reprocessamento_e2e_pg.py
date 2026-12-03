@@ -215,6 +215,40 @@ def test_identidade_na_busca_e_reconciliacao_legada(ambiente):
         assert f'data-floating-url="/embalagem-secundaria/caixas/{caixa}/consulta"' in resultados.get_data(as_text=True)
 
 
+def test_pdf_pallet_compacto_versionado_e_amostras_sem_escrita(ambiente):
+    from io import BytesIO
+    from pypdf import PdfReader
+    from modules.expedicao.palletizacao import criar_pallet, listar_eventos_pallet
+    from modules.label_printing.layout_pdf import AMOSTRAS
+
+    app, _ = ambiente
+    pallet = criar_pallet(usuario="Teste", idempotency_key="pallet-pdf-100x50")
+    cliente = app.test_client()
+    with cliente.session_transaction() as sessao:
+        sessao.update(usuario_id=1, nome="Teste", perfil="pcp")
+    rota = f"/expedicao/pallets/{pallet['id']}/etiqueta"
+    chave = f"pallet_{pallet['id']}_etiqueta_chave"
+    antes = listar_eventos_pallet(pallet["id"])
+    assert cliente.get("/expedicao/etiquetas-teste").status_code == 200
+    for modelo in AMOSTRAS:
+        assert cliente.get("/embalagem-secundaria/etiqueta-teste.pdf", query_string={"modelo": modelo}).mimetype == "application/pdf"
+    assert listar_eventos_pallet(pallet["id"]) == antes
+    for versao in (1, 2):
+        assert cliente.get(rota).status_code == 200
+        with cliente.session_transaction() as sessao:
+            token = sessao[chave]
+        dados = {"idempotency_key": token, "formato": "pdf-100x50"}
+        if versao == 2:
+            assert cliente.post(rota, data=dados).status_code == 302
+            dados["justificativa"] = "Segunda via controlada"
+        resposta = cliente.post(rota, data=dados)
+        assert resposta.status_code == 200 and resposta.mimetype == "application/pdf"
+        texto = PdfReader(BytesIO(resposta.data)).pages[0].extract_text()
+        assert f"v{versao}" in texto and "PALLET NEUTRO — VAZIO" in texto
+    eventos = listar_eventos_pallet(pallet["id"])
+    assert sum(evento["tipo_evento"] == "ETIQUETA_PALLET_IMPRESSA" for evento in eventos) == 2
+
+
 def test_etiqueta_pdf_historica_audita_sem_movimentar_estoque(ambiente):
     from io import BytesIO
 
