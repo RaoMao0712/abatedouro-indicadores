@@ -30,6 +30,7 @@ def register_retrabalho_routes(app):
         filtros = {
             "numero": request.args.get("numero"),
             "status": request.args.get("status"),
+            "aguardando_liberacao": request.args.get("aguardando_liberacao") == "1",
             "sku_origem": request.args.get("sku_origem"),
             "sku_destino": request.args.get("sku_destino"),
             "inicio": request.args.get("inicio"),

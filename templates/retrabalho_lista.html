@@ -3,13 +3,20 @@
 <section class="hero-dashboard expedicao-hero">
   <div><span class="eyebrow">Produção · Transformação de PA</span><h2>Ordens de Retrabalho</h2>
     <p class="obs">Produto Acabado existente transformado em outro Produto Acabado, preservando rastreabilidade e Qualidade.</p></div>
+  {% if session.get('perfil') in ('admin', 'pcp', 'producao', 'gerencia') %}
   <a class="botao-principal" href="{{ url_for('retrabalho_novo') }}">Nova Ordem de Retrabalho</a>
+  {% endif %}
 </section>
 
 <section class="card expedicao-card">
   <form method="get" class="form-grid">
     <div><label>Número</label><input name="numero" value="{{ filtros.numero or '' }}"></div>
+    {% if filtros.aguardando_liberacao %}
+    <input type="hidden" name="aguardando_liberacao" value="1">
+    <div><label>Situação</label><p>Aguardando liberação da Qualidade</p></div>
+    {% else %}
     <div><label>Status</label><select name="status"><option value="">Todos</option>{% for valor, rotulo in status_opcoes.items() %}<option value="{{ valor }}" {% if filtros.status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+    {% endif %}
     <div><label>SKU origem</label><input name="sku_origem" value="{{ filtros.sku_origem or '' }}"></div>
     <div><label>SKU destino</label><input name="sku_destino" value="{{ filtros.sku_destino or '' }}"></div>
     <div><label>Período inicial</label><input type="date" name="inicio" value="{{ filtros.inicio or '' }}"></div>
@@ -24,7 +31,7 @@
     <tbody>{% for item in registros %}<tr>
       <td><strong>{{ item.numero }}</strong></td>
       <td>{{ item.data_retrabalho }}</td>
-      <td><span class="badge-expedicao neutro">{{ status_labels.get(item.status, item.status) }}</span></td>
+      <td><span class="badge-expedicao neutro">{% if item.status == 'ENCERRADA' %}{{ 'Liberada pela Qualidade' if item.liberado_em else 'Aguardando liberação da Qualidade' }}{% else %}{{ status_labels.get(item.status, item.status) }}{% endif %}</span></td>
       <td>{{ item.sku_origem }}{% if item.apresentacao_origem %} · {{ item.apresentacao_origem }}{% endif %}</td>
       <td>{{ item.sku_destino }}{% if item.apresentacao_destino %} · {{ item.apresentacao_destino }}{% endif %}</td>
       <td>{{ item.quantidade_planejada_origem }} {{ item.unidade_origem }}</td>

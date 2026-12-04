@@ -888,7 +888,10 @@ def listar_retrabalhos(filtros=None):
     if filtros.get("numero"):
         clausulas.append("numero LIKE ?")
         params.append(f"%{filtros['numero']}%")
-    if filtros.get("status"):
+    if filtros.get("aguardando_liberacao"):
+        clausulas.append("status = ? AND liberado_em IS NULL")
+        params.append("ENCERRADA")
+    elif filtros.get("status"):
         clausulas.append("status = ?")
         params.append(filtros["status"])
     if filtros.get("sku_origem"):

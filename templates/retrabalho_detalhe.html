@@ -3,7 +3,7 @@
 <section class="hero-dashboard expedicao-hero">
   <div><span class="eyebrow">Ordem de Retrabalho</span><h2>{{ rt.numero }}</h2>
     <p class="obs">{{ rt.motivo }}</p></div>
-  <span class="badge-expedicao neutro">{{ status_labels.get(rt.status, rt.status) }}</span>
+  <span class="badge-expedicao neutro">{% if rt.status == 'ENCERRADA' %}{{ 'Liberada pela Qualidade' if rt.liberado_em else 'Aguardando liberação da Qualidade' }}{% else %}{{ status_labels.get(rt.status, rt.status) }}{% endif %}</span>
 </section>
 
 <section class="card">
@@ -44,7 +44,7 @@
   </table></div>
 </section>
 
-{% if rt.status in ('ABERTA', 'EM_EXECUCAO') %}
+{% if rt.status in ('ABERTA', 'EM_EXECUCAO') and session.get('perfil') in ('admin', 'pcp', 'producao', 'gerencia') %}
 <section class="card">
   <h3>Encerrar (apontar resultado real)</h3>
   <form method="post" action="{{ url_for('encerrar_retrabalho_view', rt_id=rt.id) }}" class="form-grid">
@@ -72,7 +72,7 @@
 </section>
 {% endif %}
 
-{% if rt.status == 'ENCERRADA' and not rt.liberado_em %}
+{% if rt.status == 'ENCERRADA' and not rt.liberado_em and session.get('perfil') in ('admin', 'qualidade', 'gerencia') %}
 <section class="card">
   <h3>Liberação da Qualidade</h3>
   <form method="post" action="{{ url_for('liberar_retrabalho_view', rt_id=rt.id) }}">
@@ -81,7 +81,7 @@
 </section>
 {% endif %}
 
-{% if rt.status == 'ENCERRADA' %}
+{% if rt.status == 'ENCERRADA' and session.get('perfil') in ('admin', 'gerencia') %}
 <section class="card">
   <h3>Estorno</h3>
   <form method="post" action="{{ url_for('estornar_retrabalho_view', rt_id=rt.id) }}" class="form-grid">
